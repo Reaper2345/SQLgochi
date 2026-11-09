@@ -1,0 +1,117 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        color-scheme: dark;
+    }
+
+    html {
+        @apply scroll-smooth;
+    }
+
+    body {
+        @apply bg-ink-950 font-sans text-slate-200 antialiased;
+    }
+
+    ::selection {
+        @apply bg-cyan-300/30 text-white;
+    }
+
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #f8fafc;
+        -webkit-box-shadow: 0 0 0 1000px #07121e inset;
+        transition: background-color 5000s ease-in-out 0s;
+    }
+}
+
+@layer components {
+    .app-bg {
+        background-color: #040a12;
+        background-image:
+            radial-gradient(circle at 18% -8%, rgba(34, 211, 238, 0.13), transparent 34rem),
+            radial-gradient(circle at 100% 12%, rgba(245, 158, 11, 0.07), transparent 28rem),
+            linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+        background-size: auto, auto, 44px 44px, 44px 44px;
+    }
+
+    .auth-bg {
+        background-color: #040a12;
+        background-image:
+            radial-gradient(circle at 12% 18%, rgba(34, 211, 238, 0.14), transparent 30rem),
+            radial-gradient(circle at 86% 82%, rgba(94, 234, 212, 0.08), transparent 26rem),
+            linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+        background-size: auto, auto, 52px 52px, 52px 52px;
+    }
+
+    .panel {
+        @apply rounded-2xl border border-white/[0.08] bg-ink-900/75 shadow-panel backdrop-blur-xl;
+    }
+
+    .panel-header {
+        @apply flex items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-4 sm:px-6;
+    }
+
+    .mono-label {
+        @apply font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500;
+    }
+
+    .btn,
+    .btn-primary,
+    .btn-ghost,
+    .btn-quiet {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60 disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    .btn-primary {
+        @apply bg-cyan-300 text-ink-950 shadow-[0_0_30px_-10px_rgba(34,211,238,0.8)] hover:bg-cyan-200 active:translate-y-px;
+    }
+
+    .btn-ghost {
+        @apply border border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20 hover:bg-white/[0.06];
+    }
+
+    .btn-quiet {
+        @apply px-3 py-2 text-slate-400 hover:bg-white/[0.05] hover:text-white;
+    }
+
+    .field-label {
+        @apply mb-2 block text-[13px] font-medium text-slate-300;
+    }
+
+    .field-input {
+        @apply w-full rounded-xl border border-white/10 bg-ink-950/70 px-4 py-3 text-sm text-slate-100 placeholder-slate-600 outline-none transition duration-200 focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10;
+    }
+
+    .field-error {
+        @apply mt-2 text-xs text-rose-300;
+    }
+
+    .nav-link {
+        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition duration-200 hover:bg-white/[0.04] hover:text-slate-100;
+    }
+
+    .nav-link-active {
+        @apply bg-cyan-300/[0.08] text-cyan-200;
+    }
+
+    .nav-link-active::before {
+        content: '';
+        @apply absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-cyan-300;
+    }
+
+    .stat-bar {
+        @apply h-2 overflow-hidden rounded-full bg-white/[0.06];
+    }
+
+    .scanline {
+        background: linear-gradient(180deg, transparent, rgba(94, 234, 212, 0.16), transparent);
+    }
+}

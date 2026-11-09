@@ -11,6 +11,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(PetSkinSeeder::class);
+
         $admin = User::updateOrCreate(
             ['email' => 'admin@example.com'],
             [

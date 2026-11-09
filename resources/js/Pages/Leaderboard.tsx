@@ -92,25 +92,36 @@ export default function Leaderboard({ leaders }: LeaderboardProps) {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <span
-                                                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${
-                                                            rank === 1
-                                                                ? 'border-amber-300/25 bg-amber-300/[0.1] text-amber-200'
-                                                                : 'border-white/10 bg-white/[0.04] text-slate-300'
-                                                        }`}
-                                                    >
-                                                        {initials(architect.name)}
-                                                    </span>
+                                                <Link
+                                                    href={`/profile/${architect.id}`}
+                                                    className="flex items-center gap-3"
+                                                >
+                                                    {architect.avatar_url ? (
+                                                        <img
+                                                            src={architect.avatar_url}
+                                                            alt={architect.name}
+                                                            className="h-9 w-9 shrink-0 rounded-full border border-white/15 object-cover"
+                                                        />
+                                                    ) : (
+                                                        <span
+                                                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${
+                                                                rank === 1
+                                                                    ? 'border-amber-300/25 bg-amber-300/[0.1] text-amber-200'
+                                                                    : 'border-white/10 bg-white/[0.04] text-slate-300'
+                                                            }`}
+                                                        >
+                                                            {initials(architect.name)}
+                                                        </span>
+                                                    )}
                                                     <div className="min-w-0">
-                                                        <p className="truncate text-sm font-medium text-slate-100">
+                                                        <p className="truncate text-sm font-medium text-slate-100 transition hover:text-cyan-200">
                                                             {architect.name}
                                                         </p>
                                                         <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">
                                                             Architect #{architect.id}
                                                         </p>
                                                     </div>
-                                                </div>
+                                                </Link>
                                             </td>
                                             <td className="px-4 py-4 text-right">
                                                 <span className="font-mono text-sm text-cyan-200">
@@ -177,9 +188,12 @@ export default function Leaderboard({ leaders }: LeaderboardProps) {
                                     {initials(leader.name)}
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="truncate text-lg font-semibold text-white">
+                                    <Link
+                                        href={`/profile/${leader.id}`}
+                                        className="truncate text-lg font-semibold text-white transition hover:text-cyan-200"
+                                    >
                                         {leader.name}
-                                    </p>
+                                    </Link>
                                     <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-200/70">
                                         Rank #01 · legend
                                     </p>
@@ -207,7 +221,7 @@ export default function Leaderboard({ leaders }: LeaderboardProps) {
                                 <span className="font-mono text-[10px] text-cyan-300/60">
                                     01
                                 </span>
-                                <span>Only architect accounts are ranked here.</span>
+                                <span>Every account is ranked, administrators included.</span>
                             </li>
                             <li className="flex gap-3">
                                 <span className="font-mono text-[10px] text-cyan-300/60">

@@ -28,7 +28,7 @@ export const petVisuals: Record<
 > = {
     kitten: { emoji: '🐱', label: 'Kitten', accent: 'from-cyan-300/20 to-sky-500/5' },
     cat: { emoji: '🐈', label: 'Cat', accent: 'from-amber-300/20 to-orange-500/5' },
-    matted_cat: { emoji: '🐈‍⬛', label: 'Matted Cat', accent: 'from-violet-300/20 to-fuchsia-500/5' },
+    matted_cat: { emoji: '😾', label: 'Matted Cat', accent: 'from-violet-300/20 to-fuchsia-500/5' },
     hamster: { emoji: '🐹', label: 'Hamster', accent: 'from-rose-300/20 to-amber-500/5' },
     dog: { emoji: '🐕', label: 'Dog', accent: 'from-emerald-300/20 to-teal-500/5' },
 };

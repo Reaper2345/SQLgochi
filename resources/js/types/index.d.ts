@@ -35,8 +35,8 @@ export interface Pet {
 export interface Leader {
     id: number;
     name: string;
-    avatar_path: string | null;
-    balance: string;
+    balance: number | string;
+    avatar_url: string | null;
 }
 
 export interface FlashMessages {

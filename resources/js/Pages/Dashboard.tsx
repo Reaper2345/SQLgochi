@@ -1,10 +1,15 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import GameLayout from '../Layouts/GameLayout';
+import SkillCheckModal from '../Components/Pet/SkillCheckModal';
+import PetAvatar, { type EquippedSkin } from '../Components/Pet/PetAvatar';
 import type { Pet, SharedProps } from '../types';
 import { clampPercent, formatYuan, petVisuals } from '../lib/utils';
 
 interface DashboardProps {
     pet: Pet | null;
+    pets: Pet[];
+    equippedSkin: EquippedSkin | null;
 }
 
 function hungerTone(value: number): string {
@@ -61,7 +66,7 @@ function moodFor(pet: Pet | null): { label: string; className: string } {
     };
 }
 
-export default function Dashboard({ pet }: DashboardProps) {
+export default function Dashboard({ pet, pets, equippedSkin }: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
     const firstName = user?.name.split(' ')[0] ?? 'Architect';
@@ -71,6 +76,10 @@ export default function Dashboard({ pet }: DashboardProps) {
     const nextLevelXp = (pet?.level ?? 1) * 250;
     const xpProgress = pet ? clampPercent((pet.experience / nextLevelXp) * 100) : 0;
     const mood = moodFor(pet);
+    const [skillOpen, setSkillOpen] = useState(false);
+
+    const playWithPet = () => router.post('/pet/play', {}, { preserveScroll: true });
+    const washPet = () => router.post('/pet/wash', {}, { preserveScroll: true });
 
     return (
         <GameLayout
@@ -79,6 +88,12 @@ export default function Dashboard({ pet }: DashboardProps) {
             subtitle={`Welcome back, ${firstName}. Your companion, your balance and the next contract — all in one place.`}
             actions={
                 <>
+                    <span
+                        className="rounded-xl border border-amber-300/20 bg-amber-300/[0.07] px-3 py-2 font-mono text-xs text-amber-200"
+                        title="Available balance"
+                    >
+                        {formatYuan(user?.balance ?? 0)}
+                    </span>
                     <Link href="/orders" className="btn-ghost hidden sm:inline-flex">
                         Order board
                     </Link>
@@ -134,13 +149,21 @@ export default function Dashboard({ pet }: DashboardProps) {
                             <div className="relative flex h-40 items-center justify-center">
                                 <div className="absolute h-28 w-28 rounded-full border border-white/[0.08]" />
                                 <div className="absolute h-36 w-36 rounded-full border border-dashed border-white/[0.07]" />
-                                <span
-                                    className={`relative text-[86px] leading-none drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)] ${
+                                <div
+                                    className={`relative drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)] ${
                                         pet ? 'animate-float' : 'opacity-40 grayscale'
                                     }`}
                                 >
-                                    {visual?.emoji ?? '🥚'}
-                                </span>
+                                    {pet ? (
+                                        <PetAvatar
+                                            type={pet.type}
+                                            skin={equippedSkin}
+                                            emojiClassName="text-[86px]"
+                                        />
+                                    ) : (
+                                        <span className="text-[86px] leading-none">🥚</span>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="relative flex items-center justify-between rounded-lg border border-white/[0.08] bg-ink-950/35 px-2.5 py-2 font-mono text-[9px] uppercase tracking-[0.14em]">
@@ -240,7 +263,37 @@ export default function Dashboard({ pet }: DashboardProps) {
                                 </div>
                             </div>
 
-                            <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
+                            <div className="mt-6 flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setSkillOpen(true)}
+                                    disabled={!pet}
+                                    className="btn-primary px-4 py-2 text-xs"
+                                >
+                                    Покормить
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={playWithPet}
+                                    disabled={!pet}
+                                    className="btn-ghost px-4 py-2 text-xs"
+                                >
+                                    Поиграть
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={washPet}
+                                    disabled={!pet}
+                                    className="btn-ghost px-4 py-2 text-xs"
+                                >
+                                    Помыть
+                                </button>
+                                <Link href="/macros" className="btn-ghost px-4 py-2 text-xs">
+                                    Macros
+                                </Link>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
                                 <span className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-500">
                                     Level {pet?.level ?? '—'}
                                 </span>
@@ -318,13 +371,81 @@ export default function Dashboard({ pet }: DashboardProps) {
                             ))}
                         </ul>
                         <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-relaxed text-slate-600">
-                            The care loop and rewards pipeline arrive in a later build.
+                            Feed, play and wash to keep the loop alive. Perfect feeds need a hit
+                            in the green zone.
                         </p>
                     </section>
                 </div>
             </div>
 
-            <div className="mt-5 grid gap-5 lg:grid-cols-3">
+            <section className="panel mt-5 p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                    <p className="mono-label">Companion roster</p>
+                    <Link
+                        href="/pets"
+                        className="font-mono text-[10px] uppercase tracking-[0.14em] text-cyan-200/80 transition hover:text-cyan-100"
+                    >
+                        Manage →
+                    </Link>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {pets.map((rosterPet) => (
+                        <div
+                            key={rosterPet.id}
+                            className={`rounded-xl border p-3 ${
+                                rosterPet.is_active
+                                    ? 'border-cyan-300/30 bg-cyan-300/[0.05]'
+                                    : 'border-white/[0.07] bg-white/[0.02]'
+                            }`}
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="truncate text-xs font-medium text-slate-200">
+                                    {rosterPet.name}
+                                </p>
+                                <span className="shrink-0 font-mono text-[9px] uppercase text-slate-500">
+                                    Lv.{rosterPet.level}
+                                </span>
+                            </div>
+                            <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">
+                                {petVisuals[rosterPet.type]?.label ?? rosterPet.type}
+                            </p>
+                            <div className="mt-2 flex items-center justify-between">
+                                {rosterPet.is_active ? (
+                                    <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-emerald-300">
+                                        active
+                                    </span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            router.post(
+                                                `/pets/${rosterPet.id}/activate`,
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                        className="font-mono text-[9px] uppercase tracking-[0.12em] text-cyan-200/80 transition hover:text-cyan-100"
+                                    >
+                                        activate
+                                    </button>
+                                )}
+                                <span className="font-mono text-[9px] text-slate-600">
+                                    {rosterPet.hunger}/{rosterPet.happiness}
+                                </span>
+                            </div>
+                        </div>
+                    ))}
+
+                    {pets.length === 0 && (
+                        <p className="text-xs leading-relaxed text-slate-500">
+                            Питомцев пока нет — выиграйте их на колесе фортуны.
+                        </p>
+                    )}
+                </div>
+            </section>
+
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <Link
                     href="/orders"
                     className="panel group p-5 transition duration-200 hover:border-cyan-300/20 hover:bg-ink-900/90 sm:p-6"
@@ -365,7 +486,7 @@ export default function Dashboard({ pet }: DashboardProps) {
                 </Link>
 
                 <Link
-                    href="/market"
+                    href="/shop"
                     className="panel group p-5 transition duration-200 hover:border-amber-300/20 hover:bg-ink-900/90 sm:p-6"
                 >
                     <div className="flex items-start justify-between">
@@ -384,13 +505,61 @@ export default function Dashboard({ pet }: DashboardProps) {
                                 <path d="M8.5 9V7a3.5 3.5 0 1 1 7 0v2" />
                             </svg>
                         </span>
-                        <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-slate-500">
-                            soon
-                        </span>
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-4 w-4 text-slate-600 transition group-hover:text-amber-200"
+                            aria-hidden="true"
+                        >
+                            <path d="M7 17 17 7M9 7h8v8" />
+                        </svg>
                     </div>
-                    <h3 className="mt-4 text-sm font-semibold text-white">Market</h3>
+                    <h3 className="mt-4 text-sm font-semibold text-white">Pet shop</h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                        Food, skills and cosmetics for the companion you protect.
+                        Food and toys for the companion you protect.
+                    </p>
+                </Link>
+
+                <Link
+                    href="/wheel"
+                    className="panel group p-5 transition duration-200 hover:border-rose-300/20 hover:bg-ink-900/90 sm:p-6"
+                >
+                    <div className="flex items-start justify-between">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-300/15 bg-rose-300/[0.06] text-rose-200">
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-[18px] w-[18px]"
+                                aria-hidden="true"
+                            >
+                                <circle cx="12" cy="12" r="8.5" />
+                                <path d="M12 3.5v17M3.5 12h17M5.9 5.9l12.2 12.2M18.1 5.9L5.9 18.1" />
+                            </svg>
+                        </span>
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-4 w-4 text-slate-600 transition group-hover:text-rose-200"
+                            aria-hidden="true"
+                        >
+                            <path d="M7 17 17 7M9 7h8v8" />
+                        </svg>
+                    </div>
+                    <h3 className="mt-4 text-sm font-semibold text-white">Wheel of Fortune</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                        Spin for skins, food and new companions.
                     </p>
                 </Link>
 
@@ -433,6 +602,16 @@ export default function Dashboard({ pet }: DashboardProps) {
                     </p>
                 </Link>
             </div>
+
+            <SkillCheckModal
+                open={skillOpen}
+                title="Кормление"
+                onClose={() => setSkillOpen(false)}
+                onResult={(level) => {
+                    setSkillOpen(false);
+                    router.post('/pet/feed', { success_level: level }, { preserveScroll: true });
+                }}
+            />
         </GameLayout>
     );
 }

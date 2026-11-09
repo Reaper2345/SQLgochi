@@ -6,6 +6,9 @@ import { formatYuan, initials } from '../lib/utils';
 type IconName =
     | 'dashboard'
     | 'orders'
+    | 'macros'
+    | 'wheel'
+    | 'auction'
     | 'market'
     | 'leaderboard'
     | 'profile'
@@ -22,7 +25,10 @@ type NavItem = {
 const navigation: NavItem[] = [
     { label: 'Dashboard', shortLabel: 'Home', href: '/dashboard', icon: 'dashboard' },
     { label: 'Orders', shortLabel: 'Orders', href: '/orders', icon: 'orders' },
-    { label: 'Market', shortLabel: 'Market', href: '/market', icon: 'market' },
+    { label: 'Macros', shortLabel: 'Macros', href: '/macros', icon: 'macros' },
+    { label: 'Shop', shortLabel: 'Shop', href: '/shop', icon: 'market' },
+    { label: 'Wheel', shortLabel: 'Wheel', href: '/wheel', icon: 'wheel' },
+    { label: 'Auction', shortLabel: 'Lots', href: '/auction', icon: 'auction' },
     { label: 'Leaderboard', shortLabel: 'Board', href: '/leaderboard', icon: 'leaderboard' },
     { label: 'Profile', shortLabel: 'Profile', href: '/profile', icon: 'profile' },
 ];
@@ -57,6 +63,27 @@ function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: str
                 <svg {...props}>
                     <path d="M8 4.5h8a1.5 1.5 0 0 1 1.5 1.5v14l-2.25-1.5L13 20l-2.5-1.5L8.5 20V6A1.5 1.5 0 0 1 10 4.5Z" />
                     <path d="M10.5 9h3M10.5 12.5h3" />
+                </svg>
+            );
+        case 'macros':
+            return (
+                <svg {...props}>
+                    <path d="M4 6.5h6l2 2h8v10.5H4z" />
+                    <path d="M8.5 13.5h7M12 10.5v6" />
+                </svg>
+            );
+        case 'auction':
+            return (
+                <svg {...props}>
+                    <path d="M4 20h9M14.5 4.5l5 5M9.5 9.5l5 5M13 6l5 5-6.5 6.5-5-5z" />
+                    <path d="M6 15l3.5 3.5" />
+                </svg>
+            );
+        case 'wheel':
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M12 3.5v17M3.5 12h17M5.9 5.9l12.2 12.2M18.1 5.9L5.9 18.1" />
                 </svg>
             );
         case 'market':
@@ -173,16 +200,20 @@ export default function GameLayout({
                             >
                                 <Icon name={item.icon} className="h-[18px] w-[18px]" />
                                 <span>{item.label}</span>
-                                {item.href === '/market' && (
-                                    <span className="ml-auto rounded border border-white/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-slate-500">
-                                        soon
-                                    </span>
-                                )}
                             </Link>
                         ))}
                     </div>
 
                     <p className="mono-label px-3 pb-2 pt-8">Session</p>
+                    {user?.role === 'admin' && (
+                        <Link
+                            href="/admin"
+                            className={`nav-link ${isCurrent('/admin') ? 'nav-link-active' : ''}`}
+                        >
+                            <Icon name="database" className="h-[18px] w-[18px]" />
+                            <span>Admin panel</span>
+                        </Link>
+                    )}
                     <button
                         type="button"
                         onClick={logout}
@@ -298,7 +329,7 @@ export default function GameLayout({
             </div>
 
             <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-ink-950/95 backdrop-blur-xl lg:hidden">
-                <div className="mx-auto grid max-w-lg grid-cols-5">
+                <div className="mx-auto grid max-w-lg grid-cols-8">
                     {navigation.map((item) => (
                         <Link
                             key={item.href}

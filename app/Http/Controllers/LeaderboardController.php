@@ -11,10 +11,15 @@ class LeaderboardController extends Controller
     public function __invoke(): Response
     {
         $leaders = User::query()
-            ->where('role', 'user')
             ->orderByDesc('balance')
             ->limit(5)
-            ->get(['id', 'name', 'avatar_path', 'balance']);
+            ->get(['id', 'name', 'avatar_path', 'balance'])
+            ->map(fn (User $user): array => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'balance' => (float) $user->balance,
+                'avatar_url' => $user->avatar_url,
+            ]);
 
         return Inertia::render('Leaderboard', [
             'leaders' => $leaders,

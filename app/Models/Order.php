@@ -17,6 +17,8 @@ class Order extends Model
         'reward',
         'target_schema',
         'trap_blocks',
+        'user_schema',
+        'sandbox_schema',
         'status',
         'difficulty',
     ];
@@ -27,6 +29,7 @@ class Order extends Model
             'reward' => 'decimal:2',
             'target_schema' => 'array',
             'trap_blocks' => 'array',
+            'user_schema' => 'array',
         ];
     }
 

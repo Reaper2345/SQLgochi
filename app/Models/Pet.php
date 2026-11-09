@@ -38,4 +38,31 @@ class Pet extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /**
+     * XP needed to reach the next level (matches the dashboard progress bar).
+     */
+    public function experienceForNextLevel(): int
+    {
+        return max(1, $this->level) * 250;
+    }
+
+    /**
+     * Adds experience and levels the pet up as often as the curve allows.
+     *
+     * @return int number of levels gained
+     */
+    public function gainExperience(int $amount): int
+    {
+        $this->experience += max(0, $amount);
+        $levels = 0;
+
+        while ($this->experience >= $this->experienceForNextLevel()) {
+            $this->experience -= $this->experienceForNextLevel();
+            $this->level++;
+            $levels++;
+        }
+
+        return $levels;
+    }
 }

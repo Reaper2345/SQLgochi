@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
     Background,
@@ -31,10 +32,35 @@ import type {
     TrapBlock,
 } from '../../types/builder';
 import type { SharedProps } from '../../types';
+import { layoutTables } from '../../lib/erLayout';
+import {
+    mapValidationIssues,
+    validateRelationDraft,
+    type RelationDraft,
+    type ValidationIssue,
+} from '../../lib/erValidation';
 
 const nodeTypes = { table: TableNode };
 
 const HARDCORE_SECONDS = 5 * 60;
+
+const GOLD = '#c9a961';
+const MUTED_GOLD = '#7c7261';
+const VALIDATION_RED = '#b57d76';
+
+interface DraftRelation extends RelationDraft {
+    sourceLabel: string;
+    targetLabel: string;
+    x: number;
+    y: number;
+}
+
+type RelationEdgeData = {
+    relation: RelationType;
+    source_column?: string | null;
+    target_column?: string | null;
+    invalid?: boolean;
+};
 
 const ENTITY_TRAP_TYPES = ['normalization_slip', 'missing_constraint'];
 
@@ -42,6 +68,12 @@ function humanize(value: string): string {
     return value
         .replace(/[_-]+/g, ' ')
         .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function csrfToken(): string {
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
 }
 
 function trapToPaletteItem(trap: TrapBlock): PaletteItem {
@@ -140,59 +172,74 @@ function initialNodes(order: OrderPayload): Node<TableNodeData>[] {
     }));
 }
 
-function initialEdges(order: OrderPayload): Edge[] {
-    return (order.user_schema?.edges ?? []).map((edge, index) => ({
-        id: edge.id ?? `edge-${index}`,
-        source: edge.source,
-        target: edge.target,
-        type: 'smoothstep',
-        label: edge.relation,
-        data: { relation: edge.relation },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#22d3ee' },
-        style: { stroke: '#22d3ee', strokeWidth: 1.6 },
-        labelStyle: {
-            fill: '#a5f3fc',
-            fontFamily: 'JetBrains Mono, ui-monospace, monospace',
-            fontSize: 10,
-            fontWeight: 600,
-        },
-        labelBgStyle: { fill: '#07121e', stroke: '#22d3ee55' },
-        labelBgPadding: [6, 3],
-        labelBgBorderRadius: 4,
-    }));
-}
+function relationEdge(
+    source: string,
+    target: string,
+    sourceColumn: string | null,
+    targetColumn: string | null,
+    relation: RelationType,
+    id: string,
+): Edge<RelationEdgeData> {
+    const accent = sourceColumn && targetColumn ? GOLD : MUTED_GOLD;
 
-function relationEdge(connection: Connection, relation: RelationType, id: string): Edge {
     return {
-        ...connection,
         id,
+        source,
+        target,
         type: 'smoothstep',
         label: relation,
-        data: { relation },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#22d3ee' },
-        style: { stroke: '#22d3ee', strokeWidth: 1.6 },
+        data: {
+            relation,
+            source_column: sourceColumn,
+            target_column: targetColumn,
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color: accent },
+        style: { stroke: accent, strokeWidth: 1.8 },
         labelStyle: {
-            fill: '#a5f3fc',
+            fill: sourceColumn && targetColumn ? '#e8d7a8' : '#b8ad97',
             fontFamily: 'JetBrains Mono, ui-monospace, monospace',
             fontSize: 10,
             fontWeight: 600,
         },
-        labelBgStyle: { fill: '#07121e', stroke: '#22d3ee55' },
+        labelBgStyle: { fill: '#07121e', stroke: `${accent}66` },
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 4,
     };
 }
 
+function initialEdges(order: OrderPayload): Edge<RelationEdgeData>[] {
+    return (order.user_schema?.edges ?? []).map((edge, index) =>
+        relationEdge(
+            edge.source,
+            edge.target,
+            edge.source_column ?? null,
+            edge.target_column ?? null,
+            edge.relation,
+            edge.id ?? `edge-${index}`,
+        ),
+    );
+}
+
 function BuilderCanvas({ order }: { order: OrderPayload }) {
     const [nodes, setNodes, onNodesChange] = useNodesState<TableNodeData>(initialNodes(order));
-    const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges(order));
+    const [edges, setEdges, onEdgesChange] = useEdgesState<RelationEdgeData>(initialEdges(order));
     const [instance, setInstance] = useState<ReactFlowInstance | null>(null);
-    const [pending, setPending] = useState<Connection | null>(null);
+    const [pending, setPending] = useState<DraftRelation | null>(null);
     const [hardcore, setHardcore] = useState<boolean>(Boolean(order.user_schema?.hardcore));
     const [secondsLeft, setSecondsLeft] = useState(HARDCORE_SECONDS);
     const [saving, setSaving] = useState(false);
+    const [toast, setToast] = useState<string | null>(null);
+    const [issues, setIssues] = useState<ValidationIssue[]>([]);
+    const [validationState, setValidationState] = useState<
+        'idle' | 'checking' | 'valid' | 'invalid'
+    >('idle');
+    const [panelOpen, setPanelOpen] = useState(true);
 
     const sequence = useRef(1);
+    const toastTimer = useRef<number | null>(null);
+    const layoutTimer = useRef<number | null>(null);
+    const validationAbort = useRef<AbortController | null>(null);
+    const canvasRef = useRef<HTMLDivElement | null>(null);
 
     const page = usePage<SharedProps>();
     const schemaError = page.props.errors?.schema;
@@ -200,6 +247,53 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
     const palette = useMemo(() => buildPalette(order), [order]);
 
     const selectedNodeId = nodes.find((node) => node.selected)?.id ?? null;
+
+    const showToast = useCallback((message: string) => {
+        setToast(message);
+
+        if (toastTimer.current !== null) {
+            window.clearTimeout(toastTimer.current);
+        }
+
+        toastTimer.current = window.setTimeout(() => setToast(null), 4600);
+    }, []);
+
+    useEffect(
+        () => () => {
+            if (toastTimer.current !== null) {
+                window.clearTimeout(toastTimer.current);
+            }
+            if (layoutTimer.current !== null) {
+                window.clearTimeout(layoutTimer.current);
+            }
+            validationAbort.current?.abort();
+        },
+        [],
+    );
+
+    const collectSchema = useCallback(
+        (): Diagram => ({
+            nodes: nodes.map((node) => ({
+                id: node.id,
+                table: node.data.table,
+                columns: node.data.columns,
+                position: {
+                    x: Math.round(node.position.x),
+                    y: Math.round(node.position.y),
+                },
+            })),
+            edges: edges.map((edge) => ({
+                id: edge.id,
+                source: edge.source,
+                target: edge.target,
+                relation: (edge.data?.relation ?? '1:N') as RelationType,
+                source_column: edge.data?.source_column ?? null,
+                target_column: edge.data?.target_column ?? null,
+            })),
+            hardcore,
+        }),
+        [edges, hardcore, nodes],
+    );
 
     useEffect(() => {
         if (!hardcore) {
@@ -217,6 +311,54 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
     }, [hardcore]);
 
     const timeExpired = hardcore && secondsLeft === 0;
+
+    useEffect(() => {
+        validationAbort.current?.abort();
+        setValidationState('checking');
+
+        const timer = window.setTimeout(async () => {
+            validationAbort.current?.abort();
+            const controller = new AbortController();
+            validationAbort.current = controller;
+
+            try {
+                const response = await fetch(`/orders/${order.id}/validate`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    signal: controller.signal,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-XSRF-TOKEN': csrfToken(),
+                    },
+                    body: JSON.stringify({ schema: collectSchema() }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const payload = (await response.json()) as {
+                    valid: boolean;
+                    errors: string[];
+                };
+
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                setIssues(mapValidationIssues(payload.errors ?? [], nodes, edges));
+                setValidationState(payload.valid ? 'valid' : 'invalid');
+            } catch {
+                if (!controller.signal.aborted) {
+                    setValidationState('idle');
+                    showToast('Не удалось проверить схему. Попробуйте ещё раз.');
+                }
+            }
+        }, 400);
+
+        return () => window.clearTimeout(timer);
+    }, [collectSchema, edges, nodes, order.id, showToast]);
 
     const nextId = useCallback(() => {
         sequence.current += 1;
@@ -448,54 +590,241 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
         [addTable, appendColumn, pointToFlow],
     );
 
-    const onConnect = useCallback((connection: Connection) => {
-        setPending(connection);
-    }, []);
+    const onConnect = useCallback(
+        (connection: Connection) => {
+            const source = nodes.find((node) => node.id === connection.source);
+            const target = nodes.find((node) => node.id === connection.target);
 
-    const confirmRelation = useCallback(
-        (relation: RelationType) => {
-            if (!pending) {
+            if (!source || !target) {
                 return;
             }
 
-            setEdges((current) =>
-                addEdge(relationEdge(pending, relation, `edge-${Date.now().toString(36)}`), current),
+            if (source.id === target.id) {
+                showToast('Нельзя связать таблицу с самой собой.');
+
+                return;
+            }
+
+            const duplicate = edges.some(
+                (edge) =>
+                    (edge.source === connection.source && edge.target === connection.target) ||
+                    (edge.source === connection.target && edge.target === connection.source),
             );
-            setPending(null);
+
+            if (duplicate) {
+                showToast('Такая связь уже существует.');
+
+                return;
+            }
+
+            const columnIndex = connection.sourceHandle?.startsWith('column:')
+                ? Number(connection.sourceHandle.slice('column:'.length))
+                : Number.NaN;
+            const sourceColumn =
+                Number.isInteger(columnIndex) && source.data.columns[columnIndex]
+                    ? source.data.columns[columnIndex].name
+                    : null;
+
+            const screenPoint = instance?.flowToScreenPosition(target.position);
+            const rect = canvasRef.current?.getBoundingClientRect();
+            const maxLeft = Math.max((rect?.width ?? 900) - 348, 12);
+            const maxTop = Math.max((rect?.height ?? 640) - 380, 12);
+            const left = Math.min(
+                Math.max((screenPoint?.x ?? 240) - (rect?.left ?? 0) + 24, 12),
+                maxLeft,
+            );
+            const top = Math.min(
+                Math.max((screenPoint?.y ?? 120) - (rect?.top ?? 0) + 42, 12),
+                maxTop,
+            );
+
+            setPending({
+                source: source.id,
+                target: target.id,
+                sourceColumn,
+                targetColumn: null,
+                relation: '1:N',
+                sourceLabel: source.data.table,
+                targetLabel: target.data.table,
+                x: left,
+                y: top,
+            });
         },
-        [pending, setEdges],
+        [edges, instance, nodes, showToast],
+    );
+
+    const confirmRelation = useCallback(() => {
+        if (!pending) {
+            return;
+        }
+
+        const problem = validateRelationDraft(nodes, edges, pending);
+
+        if (problem !== null) {
+            showToast(problem);
+
+            return;
+        }
+
+        setEdges((current) =>
+            addEdge(
+                relationEdge(
+                    pending.source,
+                    pending.target,
+                    pending.sourceColumn,
+                    pending.targetColumn,
+                    pending.relation,
+                    `edge-${Date.now().toString(36)}`,
+                ),
+                current,
+            ),
+        );
+        setPending(null);
+    }, [edges, nodes, pending, setEdges, showToast]);
+
+    const handleAutoLayout = useCallback(() => {
+        if (nodes.length === 0) {
+            return;
+        }
+
+        const positioned = layoutTables(nodes, edges);
+        setNodes(
+            positioned.map((node) => ({
+                ...node,
+                style: { ...node.style, transition: 'transform 300ms ease' },
+            })),
+        );
+
+        if (layoutTimer.current !== null) {
+            window.clearTimeout(layoutTimer.current);
+        }
+
+        layoutTimer.current = window.setTimeout(() => {
+            setNodes((current) =>
+                current.map((node) => ({
+                    ...node,
+                    style: { ...node.style, transition: undefined },
+                })),
+            );
+        }, 340);
+
+        window.requestAnimationFrame(() => {
+            instance?.fitView({ duration: 300, padding: 0.2 });
+        });
+    }, [edges, instance, nodes, setNodes]);
+
+    const focusIssue = useCallback(
+        (issue: ValidationIssue) => {
+            const nodeId = issue.nodeIds[0];
+
+            if (nodeId) {
+                setNodes((current) =>
+                    current.map((node) => ({ ...node, selected: node.id === nodeId })),
+                );
+                instance?.fitView({
+                    nodes: [{ id: nodeId } as Node],
+                    duration: 450,
+                    padding: 1.4,
+                    maxZoom: 1.15,
+                });
+            }
+
+            if (issue.edgeIds.length > 0) {
+                setEdges((current) =>
+                    current.map((edge) => ({
+                        ...edge,
+                        selected: issue.edgeIds.includes(edge.id),
+                    })),
+                );
+            }
+        },
+        [instance, setEdges, setNodes],
     );
 
     const saveSchema = useCallback(() => {
-        const schema: Diagram = {
-            nodes: nodes.map((node) => ({
-                id: node.id,
-                table: node.data.table,
-                columns: node.data.columns,
-                position: {
-                    x: Math.round(node.position.x),
-                    y: Math.round(node.position.y),
-                },
-            })),
-            edges: edges.map((edge) => ({
-                id: edge.id,
-                source: edge.source,
-                target: edge.target,
-                relation: (edge.data?.relation ?? '1:N') as RelationType,
-            })),
-            hardcore,
-        };
-
         router.post(
             `/orders/${order.id}/save`,
-            { schema },
+            { schema: collectSchema() as unknown as FormDataConvertible },
             {
                 preserveScroll: true,
                 onStart: () => setSaving(true),
                 onFinish: () => setSaving(false),
             },
         );
-    }, [edges, hardcore, nodes, order.id]);
+    }, [collectSchema, order.id]);
+
+    const invalidNodeIds = useMemo(
+        () => new Set(issues.flatMap((issue) => issue.nodeIds)),
+        [issues],
+    );
+    const invalidEdgeIds = useMemo(
+        () => new Set(issues.flatMap((issue) => issue.edgeIds)),
+        [issues],
+    );
+    const invalidColumnsByNode = useMemo(() => {
+        const map = new Map<string, Set<string>>();
+
+        for (const issue of issues) {
+            for (const nodeId of issue.nodeIds) {
+                const columns = map.get(nodeId) ?? new Set<string>();
+                issue.columnNames.forEach((column) => columns.add(column));
+                map.set(nodeId, columns);
+            }
+        }
+
+        return map;
+    }, [issues]);
+
+    const displayNodes = useMemo(
+        () =>
+            nodes.map((node) => ({
+                ...node,
+                data: {
+                    ...node.data,
+                    invalid: invalidNodeIds.has(node.id),
+                    invalidColumns: Array.from(invalidColumnsByNode.get(node.id) ?? []),
+                },
+            })),
+        [invalidColumnsByNode, invalidNodeIds, nodes],
+    );
+
+    const displayEdges = useMemo(() => {
+        const next = edges.map((edge) => {
+            if (!invalidEdgeIds.has(edge.id)) {
+                return edge;
+            }
+
+            return {
+                ...edge,
+                data: { ...edge.data, invalid: true },
+                style: { ...edge.style, stroke: VALIDATION_RED, strokeWidth: 2.2 },
+                markerEnd: { type: MarkerType.ArrowClosed, color: VALIDATION_RED },
+            };
+        });
+
+        if (pending) {
+            next.push({
+                id: '__relation-draft__',
+                source: pending.source,
+                target: pending.target,
+                type: 'smoothstep',
+                label: pending.relation,
+                data: {
+                    relation: pending.relation,
+                    source_column: pending.sourceColumn,
+                    target_column: pending.targetColumn,
+                },
+                deletable: false,
+                style: { stroke: GOLD, strokeWidth: 1.6, strokeDasharray: '6 4' },
+                markerEnd: { type: MarkerType.ArrowClosed, color: GOLD },
+            });
+        }
+
+        return next;
+    }, [edges, invalidEdgeIds, pending]);
+
+    const pendingSource = pending ? nodes.find((node) => node.id === pending.source) : null;
+    const pendingTarget = pending ? nodes.find((node) => node.id === pending.target) : null;
 
     const minutes = Math.floor(secondsLeft / 60);
     const seconds = secondsLeft % 60;
@@ -679,7 +1008,7 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                         {item.label}
                                     </span>
                                     <span className="shrink-0 font-mono text-[9px] text-slate-600">
-                                        {item.type}
+                                        {item.kind === 'attribute' ? item.type : item.hint}
                                     </span>
                                 </button>
                             ))}
@@ -693,6 +1022,7 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                 </aside>
 
                 <div
+                    ref={canvasRef}
                     className="relative min-h-0 min-w-0 flex-1"
                     onDrop={handleDrop}
                     onDragOver={(event) => {
@@ -700,19 +1030,86 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                         event.dataTransfer.dropEffect = 'move';
                     }}
                 >
+                    <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
+                        {validationState === 'valid' && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/25 bg-emerald-400/[0.08] px-2.5 py-2 font-mono text-[10px] text-emerald-300/90">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M5 12.5l4.5 4.5L19 7" />
+                                </svg>
+                                Схема корректна
+                            </span>
+                        )}
+
+                        {validationState === 'checking' && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-ink-950/80 px-2.5 py-2 font-mono text-[10px] text-slate-500">
+                                <span className="h-2 w-2 animate-pulse rounded-full bg-[#c9a961]" />
+                                Проверка…
+                            </span>
+                        )}
+
+                        {validationState === 'invalid' && (
+                            <button
+                                type="button"
+                                onClick={() => setPanelOpen((value) => !value)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#b57d76]/40 bg-[#b57d76]/10 px-2.5 py-2 font-mono text-[10px] text-[#e0b2ad] transition hover:bg-[#b57d76]/20"
+                            >
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#b57d76]" />
+                                Ошибки: {issues.length}
+                            </button>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={handleAutoLayout}
+                            disabled={nodes.length === 0}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#c9a961]/35 bg-[#c9a961]/10 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#dcc58f] transition hover:border-[#c9a961]/60 hover:bg-[#c9a961]/15 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                            >
+                                <rect x="3.5" y="4" width="7" height="6" rx="1.2" />
+                                <rect x="13.5" y="14" width="7" height="6" rx="1.2" />
+                                <path d="M10.5 7h3a2 2 0 0 1 2 2v5" />
+                            </svg>
+                            Разложить
+                        </button>
+                    </div>
+
                     <NodeActionsProvider value={nodeActions}>
                         <ReactFlow
-                            nodes={nodes}
-                            edges={edges}
+                            nodes={displayNodes}
+                            edges={displayEdges}
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
                             onConnect={onConnect}
+                            onPaneClick={() => setPending(null)}
                             onInit={setInstance}
                             nodeTypes={nodeTypes}
                             fitView
                             minZoom={0.25}
                             maxZoom={1.75}
                             deleteKeyCode={['Backspace', 'Delete']}
+                            connectionLineStyle={{
+                                stroke: GOLD,
+                                strokeWidth: 1.6,
+                                strokeDasharray: '6 4',
+                            }}
                             className="bg-transparent"
                         >
                             <Background
@@ -733,73 +1130,215 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                         </ReactFlow>
                     </NodeActionsProvider>
 
+                    {validationState === 'invalid' && issues.length > 0 && (
+                        <div className="absolute bottom-4 left-4 right-4 z-20 sm:right-44">
+                            <div className="overflow-hidden rounded-xl border border-[#b57d76]/35 bg-ink-950/95 shadow-panel backdrop-blur">
+                                <button
+                                    type="button"
+                                    onClick={() => setPanelOpen((value) => !value)}
+                                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left"
+                                    aria-expanded={panelOpen}
+                                >
+                                    <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#e0b2ad]">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-[#b57d76]" />
+                                        Ошибки схемы · {issues.length}
+                                    </span>
+                                    <span className="font-mono text-[10px] text-slate-500">
+                                        {panelOpen ? 'Свернуть' : 'Развернуть'}
+                                    </span>
+                                </button>
+
+                                {panelOpen && (
+                                    <ul className="max-h-40 overflow-y-auto border-t border-[#b57d76]/20">
+                                        {issues.map((issue) => (
+                                            <li key={issue.id}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => focusIssue(issue)}
+                                                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-[11px] leading-relaxed text-slate-300 transition hover:bg-[#b57d76]/10 hover:text-white"
+                                                >
+                                                    <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[#b57d76]" />
+                                                    {issue.message}
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {nodes.length === 0 && (
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                             <div className="rounded-2xl border border-dashed border-white/[0.12] bg-ink-950/60 px-6 py-5 text-center backdrop-blur-sm">
                                 <p className="text-sm font-medium text-slate-300">
-                                    Drag an entity onto the canvas
+                                    Перетащите сущность на холст
                                 </p>
                                 <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">
-                                    then wire the relations
+                                    затем соедините таблицы
                                 </p>
                             </div>
                         </div>
                     )}
 
                     <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-white/[0.08] bg-ink-950/80 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 backdrop-blur">
-                        {nodes.length} tables · {edges.length} relations
+                        {nodes.length} таблиц · {edges.length} связей
                     </div>
+
+                    {pending && (
+                        <div
+                            role="dialog"
+                            aria-label="Настройка связи"
+                            className="absolute z-40 w-[324px] overflow-hidden rounded-xl border border-[#c9a961]/35 bg-ink-950/95 shadow-panel backdrop-blur-xl"
+                            style={{ left: pending.x, top: pending.y }}
+                            onPointerDown={(event) => event.stopPropagation()}
+                        >
+                            <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-3.5 py-3">
+                                <div>
+                                    <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#c9a961]/80">
+                                        Новая связь
+                                    </p>
+                                    <p className="mt-1 font-mono text-[11px] text-slate-200">
+                                        {pending.sourceLabel} → {pending.targetLabel}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setPending(null)}
+                                    aria-label="Закрыть"
+                                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-white/[0.06] hover:text-white"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M6 6l12 12M18 6L6 18" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div className="space-y-3 px-3.5 py-3">
+                                <label className="block">
+                                    <span className="mono-label text-[9px]">Колонка источника</span>
+                                    <select
+                                        value={pending.sourceColumn ?? ''}
+                                        onChange={(event) =>
+                                            setPending((current) =>
+                                                current
+                                                    ? {
+                                                          ...current,
+                                                          sourceColumn: event.target.value || null,
+                                                      }
+                                                    : current,
+                                            )
+                                        }
+                                        className="mt-1 w-full rounded-lg border border-white/10 bg-ink-900 px-2 py-1.5 font-mono text-[10.5px] text-slate-200 outline-none focus:border-[#c9a961]/50"
+                                    >
+                                        <option value="">Вся таблица</option>
+                                        {pendingSource?.data.columns.map((column) => (
+                                            <option key={column.name} value={column.name}>
+                                                {column.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <label className="block">
+                                    <span className="mono-label text-[9px]">
+                                        Колонка цели (необязательно)
+                                    </span>
+                                    <select
+                                        value={pending.targetColumn ?? ''}
+                                        onChange={(event) =>
+                                            setPending((current) =>
+                                                current
+                                                    ? {
+                                                          ...current,
+                                                          targetColumn: event.target.value || null,
+                                                      }
+                                                    : current,
+                                            )
+                                        }
+                                        className="mt-1 w-full rounded-lg border border-white/10 bg-ink-900 px-2 py-1.5 font-mono text-[10.5px] text-slate-200 outline-none focus:border-[#c9a961]/50"
+                                    >
+                                        <option value="">Вся таблица</option>
+                                        {pendingTarget?.data.columns.map((column) => (
+                                            <option key={column.name} value={column.name}>
+                                                {column.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <div>
+                                    <span className="mono-label text-[9px]">Тип связи</span>
+                                    <div className="mt-1 grid grid-cols-3 gap-1">
+                                        {(
+                                            [
+                                                ['1:1', '1:1'],
+                                                ['1:N', '1:N'],
+                                                ['M:N', 'M:N'],
+                                            ] as Array<[RelationType, string]>
+                                        ).map(([relation, label]) => (
+                                            <button
+                                                key={relation}
+                                                type="button"
+                                                onClick={() =>
+                                                    setPending((current) =>
+                                                        current ? { ...current, relation } : current,
+                                                    )
+                                                }
+                                                className={`rounded-md border px-2 py-1.5 font-mono text-[10px] transition ${
+                                                    pending.relation === relation
+                                                        ? 'border-[#c9a961]/60 bg-[#c9a961]/15 text-[#e8d7a8]'
+                                                        : 'border-white/10 bg-white/[0.02] text-slate-500 hover:text-slate-200'
+                                                }`}
+                                            >
+                                                {label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <p className="font-mono text-[9px] leading-relaxed text-slate-600">
+                                    Золотая точка у колонки задаёт начало связи; цель — любая
+                                    таблица.
+                                </p>
+                            </div>
+
+                            <div className="flex gap-2 border-t border-white/[0.07] px-3.5 py-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setPending(null)}
+                                    className="btn-ghost flex-1 py-1.5 text-[11px]"
+                                >
+                                    Отмена
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={confirmRelation}
+                                    className="flex-1 rounded-lg bg-[#c9a961] px-3 py-1.5 text-[11px] font-semibold text-ink-950 transition hover:bg-[#d6ba7a]"
+                                >
+                                    Создать связь
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
-            {pending && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/80 px-4 backdrop-blur-sm">
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Choose relationship type"
-                        className="panel w-full max-w-sm p-6"
-                    >
-                        <p className="mono-label">Relation</p>
-                        <h2 className="mt-2 text-lg font-semibold text-white">
-                            Choose the cardinality
-                        </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                            How do these two tables relate?
-                        </p>
-
-                        <div className="mt-5 space-y-2">
-                            {(
-                                [
-                                    ['1:1', 'One row matches exactly one row.'],
-                                    ['1:N', 'One row owns many rows.'],
-                                    ['M:N', 'Many rows on both sides.'],
-                                ] as Array<[RelationType, string]>
-                            ).map(([relation, copy]) => (
-                                <button
-                                    key={relation}
-                                    type="button"
-                                    onClick={() => confirmRelation(relation)}
-                                    className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-cyan-300/40 hover:bg-cyan-300/[0.07]"
-                                >
-                                    <span className="flex h-8 w-11 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-300/10 font-mono text-[11px] font-semibold text-cyan-200">
-                                        {relation}
-                                    </span>
-                                    <span className="text-[11px] leading-relaxed text-slate-400">
-                                        {copy}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => setPending(null)}
-                            className="btn-ghost mt-4 w-full py-2 text-xs"
-                        >
-                            Cancel
-                        </button>
-                    </div>
+            {toast && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed bottom-6 left-1/2 z-[80] w-[min(92vw,460px)] -translate-x-1/2 rounded-xl border border-[#b57d76]/40 bg-ink-950/95 px-4 py-3 text-center text-[11.5px] leading-relaxed text-slate-200 shadow-panel backdrop-blur-xl"
+                >
+                    {toast}
                 </div>
             )}
         </div>

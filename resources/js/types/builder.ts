@@ -49,6 +49,8 @@ export interface SchemaColumn {
 export interface TableNodeData {
     table: string;
     columns: SchemaColumn[];
+    invalid?: boolean;
+    invalidColumns?: string[];
 }
 
 export interface DiagramNode {
@@ -63,6 +65,8 @@ export interface DiagramEdge {
     source: string;
     target: string;
     relation: RelationType;
+    source_column?: string | null;
+    target_column?: string | null;
 }
 
 export interface Diagram {

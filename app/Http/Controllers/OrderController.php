@@ -68,6 +68,33 @@ class OrderController extends Controller
     }
 
     /**
+     * Debounced validation for the live ER canvas. Returns the existing
+     * SchemaValidatorService errors without provisioning a sandbox.
+     */
+    public function validateSchema(
+        Request $request,
+        Order $order,
+        SchemaValidatorService $validator,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'schema' => ['required', 'array'],
+            'schema.nodes' => ['present', 'array', 'max:64'],
+            'schema.edges' => ['present', 'array', 'max:128'],
+        ]);
+
+        $result = $validator->validate(
+            $validated['schema'],
+            $order->target_schema ?? [],
+            $order->trap_blocks ?? [],
+        );
+
+        return response()->json([
+            'valid' => $result === true,
+            'errors' => $result === true ? [] : $result,
+        ]);
+    }
+
+    /**
      * Validate the diagram, build the sandbox and hand the player a terminal.
      */
     public function save(
@@ -92,6 +119,8 @@ class OrderController extends Controller
             'schema.edges.*.source' => ['required', 'string', 'max:64'],
             'schema.edges.*.target' => ['required', 'string', 'max:64'],
             'schema.edges.*.relation' => ['required', 'string', 'in:1:1,1:N,M:N'],
+            'schema.edges.*.source_column' => ['nullable', 'string', 'max:120'],
+            'schema.edges.*.target_column' => ['nullable', 'string', 'max:120'],
             'schema.hardcore' => ['nullable', 'boolean'],
         ]);
 

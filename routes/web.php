@@ -20,6 +20,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}/build', [OrderController::class, 'build'])->name('orders.build');
     Route::post('/orders/{order}/save', [OrderController::class, 'save'])->name('orders.save');
+    Route::post('/orders/{order}/validate', [OrderController::class, 'validateSchema'])->name('orders.validate');
     Route::get('/orders/{order}/terminal', [OrderController::class, 'terminal'])->name('orders.terminal');
     Route::post('/orders/{order}/query', [OrderController::class, 'query'])->name('orders.query');
     Route::post('/orders/{order}/complete', [OrderController::class, 'complete'])->name('orders.complete');

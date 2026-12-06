@@ -9,6 +9,12 @@ $email = (string) ($argv[1] ?? '');
 $password = (string) ($argv[2] ?? '');
 $user = App\Models\User::where('email', $email)->first();
 
+if (($argv[3] ?? '') === 'reset' && $user !== null) {
+    $user->forceFill(['password' => Illuminate\Support\Facades\Hash::make($password)])->save();
+    $user->refresh();
+    echo 'reset=OK'.PHP_EOL;
+}
+
 echo 'db='.config('database.connections.mysql.database').PHP_EOL;
 echo 'env='.app()->environment().PHP_EOL;
 echo 'user='.($user?->email ?? 'missing').PHP_EOL;

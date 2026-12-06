@@ -117,33 +117,9 @@ chown -R www-data:www-data storage bootstrap/cache
 find storage bootstrap/cache -type d -exec chmod 775 {} \;
 find storage bootstrap/cache -type f -exec chmod 664 {} \;
 
-echo "== Smoke-test SQLgochi on localhost:8081 =="
-cat > /etc/nginx/sites-available/sqlgochi-test <<NGINX
-server {
-    listen 8081;
-    server_name _;
-    root $APP_DIR/public;
-    index index.php;
-    location / { try_files \$uri \$uri/ /index.php?\$query_string; }
-    location ~ \.php$ {
-        include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
-    }
-}
-NGINX
-ln -sf /etc/nginx/sites-available/sqlgochi-test /etc/nginx/sites-enabled/sqlgochi-test
-nginx -t
-systemctl reload nginx
+echo "== Switching default vhost to SQLgochi (with rollback) =="
+cp /etc/nginx/sites-available/barbershop "/root/barbershop-nginx-$STAMP.conf" 2>/dev/null || true
 
-if ! curl -fsS http://127.0.0.1:8081/health >/dev/null; then
-    echo 'ERROR: SQLgochi smoke test failed; Barbershop was not removed.' >&2
-    rm -f /etc/nginx/sites-enabled/sqlgochi-test /etc/nginx/sites-available/sqlgochi-test
-    systemctl reload nginx
-    exit 1
-fi
-rm -f /etc/nginx/sites-enabled/sqlgochi-test /etc/nginx/sites-available/sqlgochi-test
-
-echo "== Switching default vhost to SQLgochi =="
 cat > /etc/nginx/sites-available/sqlgochi <<NGINX
 server {
     listen 80 default_server;
@@ -181,11 +157,11 @@ NGINX
 
 ln -sf /etc/nginx/sites-available/sqlgochi /etc/nginx/sites-enabled/sqlgochi
 rm -f /etc/nginx/sites-enabled/barbershop
-nginx -t
-systemctl reload nginx
-
-if ! curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/health >/dev/null; then
-    echo 'ERROR: production vhost smoke test failed; Barbershop files are still intact.' >&2
+if ! nginx -t || ! systemctl reload nginx || ! curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/health >/dev/null; then
+    echo 'ERROR: SQLgochi vhost failed; restoring Barbershop.' >&2
+    rm -f /etc/nginx/sites-enabled/sqlgochi
+    ln -sf /etc/nginx/sites-available/barbershop /etc/nginx/sites-enabled/barbershop
+    nginx -t && systemctl reload nginx || true
     exit 1
 fi
 

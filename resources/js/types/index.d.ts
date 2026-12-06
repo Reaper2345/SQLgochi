@@ -1,8 +1,8 @@
 export type UserRole = 'user' | 'admin';
 
-export type PetType = 'kitten' | 'cat' | 'matted_cat' | 'hamster' | 'dog';
+export type PetType = 'kitten' | 'cat' | 'matted_cat' | 'hamster' | 'dog' | 'adm_ham_egp';
 
-export type SkinType = 'hat' | 'glasses' | 'collar';
+export type SkinType = 'hat' | 'glasses' | 'collar' | 'shirt';
 
 export type SkinRarity = 'common' | 'rare' | 'epic';
 
@@ -15,6 +15,7 @@ export interface AuthUser {
     avatar_path: string | null;
     bio: string | null;
     email_verified_at: string | null;
+    unread_notifications?: number;
 }
 
 export interface Pet {
@@ -26,8 +27,10 @@ export interface Pet {
     happiness: number;
     level: number;
     experience: number;
+    care?: { key: string; label: string; tone: string };
     is_active: boolean;
     is_dead: boolean;
+    stage?: string;
     created_at?: string;
     updated_at?: string;
 }
@@ -50,5 +53,6 @@ export interface SharedProps {
     };
     flash: FlashMessages;
     errors: Record<string, string>;
+    timezone?: string;
     [key: string]: unknown;
 }

@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import GameLayout from '../Layouts/GameLayout';
 import { formatYuan } from '../lib/utils';
+import { rarityLabel } from '../lib/translations';
 
 interface Segment {
     key: string;
@@ -31,19 +32,20 @@ interface WheelProps {
     cost: number;
     balance: number;
     history: HistoryItem[];
+    pity: { remaining: number; threshold: number };
 }
 
 const rarityStyles: Record<string, string> = {
-    common: 'border-slate-400/25 bg-slate-400/[0.08] text-slate-300',
-    rare: 'border-cyan-300/30 bg-cyan-300/[0.09] text-cyan-200',
-    epic: 'border-violet-300/30 bg-violet-300/[0.1] text-violet-200',
+    common: 'border-neutral-400/25 bg-neutral-400/[0.08] text-neutral-300',
+    rare: 'border-[#c9a961]/30 bg-[#c9a961]/[0.09] text-[#e0cb96]',
+    epic: 'border-[#b8a9c9]/30 bg-[#b8a9c9]/[0.1] text-[#cfc3dd]',
 };
 
 function csrfToken(): string {
     return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
-export default function Wheel({ segments, cost, balance, history }: WheelProps) {
+export default function Wheel({ segments, cost, balance, history , pity }: WheelProps) {
     const [rotation, setRotation] = useState(0);
     const [spinning, setSpinning] = useState(false);
     const [result, setResult] = useState<SpinResult | null>(null);
@@ -107,16 +109,16 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
 
     return (
         <GameLayout
-            title="Wheel of Fortune"
-            eyebrow="Gacha"
-            subtitle="One spin costs Yuan. Common food, rare skins, epic companions — the wheel decides."
+            title="Колесо фортуны"
+            eyebrow="Гача"
+            subtitle="Одна прокрутка стоит юаней. Обычная еда, редкие скины, эпические питомцы — решает колесо."
             actions={
-                <span className="rounded-xl border border-amber-300/20 bg-amber-300/[0.07] px-3 py-2 font-mono text-xs text-amber-200">
+                <span className="rounded-xl border border-[#c9a961]/20 bg-[#c9a961]/[0.07] px-3 py-2 font-sans text-xs text-[#e0cb96]">
                     {formatYuan(balanceState)}
                 </span>
             }
         >
-            <Head title="Wheel of Fortune" />
+            <Head title="Колесо фортуны" />
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
                 <section className="panel p-5 sm:p-7">
@@ -136,7 +138,7 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                                     ? 'transform 4.2s cubic-bezier(0.12, 0.78, 0.06, 1)'
                                     : 'none',
                                 boxShadow:
-                                    '0 0 0 1px rgba(34,211,238,0.22), inset 0 0 46px rgba(0,0,0,0.6)',
+                                    '0 0 0 1px rgba(201,169,97,0.22), inset 0 0 46px rgba(0,0,0,0.6)',
                             }}
                         >
                             {segments.map((segment, index) => (
@@ -153,7 +155,7 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                                     className="absolute inset-0"
                                     style={{ transform: `rotate(${index * segmentAngle + segmentAngle / 2}deg)` }}
                                 >
-                                    <span className="absolute left-1/2 top-[6%] -translate-x-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.08em] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
+                                    <span className="absolute left-1/2 top-[6%] -translate-x-1/2 whitespace-nowrap font-sans text-[12px] uppercase tracking-[0.08em] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
                                         {segment.label}
                                     </span>
                                 </div>
@@ -161,12 +163,16 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                         </div>
 
                         <div className="absolute left-1/2 top-1/2 z-20 flex h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-white/15 bg-ink-950/95 shadow-panel">
-                            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-slate-500">
-                                cost
+                            <span className="font-sans text-[12px] uppercase tracking-[0.16em] text-neutral-500">
+                                цена
                             </span>
                             <span className="text-sm font-semibold text-white">{cost} ¥</span>
                         </div>
                     </div>
+
+                    <p className="mt-4 text-center font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
+                        до гарантированного питомца: {pity.remaining} прокруток
+                    </p>
 
                     <div className="mt-6 flex flex-col items-center gap-3">
                         <button
@@ -179,13 +185,13 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                         </button>
 
                         {!canAfford && (
-                            <p className="text-[11px] text-amber-200/80">
-                                Не хватает Yuan — сдайте заказ или продайте что-нибудь.
+                            <p className="text-[12.5px] text-[#e0cb96]/80">
+                                Не хватает юаней — сдайте заказ или продайте что-нибудь.
                             </p>
                         )}
 
                         {error && (
-                            <p className="rounded-lg border border-rose-400/30 bg-rose-400/[0.08] px-3 py-2 font-mono text-[11px] text-rose-200">
+                            <p className="rounded-lg border border-[#b57d76]/30 bg-[#b57d76]/[0.08] px-3 py-2 font-sans text-[12.5px] text-rose-200">
                                 {error}
                             </p>
                         )}
@@ -194,19 +200,19 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
 
                 <div className="space-y-5">
                     <section className="panel p-5">
-                        <p className="mono-label">Prize</p>
+                        <p className="mono-label">Приз</p>
 
                         {result ? (
                             <div className="mt-3">
                                 <span
-                                    className={`inline-flex rounded-md border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${rarityStyles[result.prize.rarity] ?? rarityStyles.common}`}
+                                    className={`inline-flex rounded-md border px-2 py-1 font-sans text-[12px] uppercase tracking-[0.14em] ${rarityStyles[result.prize.rarity] ?? rarityStyles.common}`}
                                 >
-                                    {result.prize.rarity}
+                                    {rarityLabel(result.prize.rarity)}
                                 </span>
                                 <p className="mt-3 text-lg font-semibold text-white">
                                     {result.prize.label}
                                 </p>
-                                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                                <p className="mt-1 text-xs leading-relaxed text-neutral-400">
                                     {result.detail}
                                 </p>
                                 <div className="mt-3 flex flex-wrap gap-2">
@@ -223,7 +229,7 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                                 </div>
                             </div>
                         ) : (
-                            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                            <p className="mt-3 text-xs leading-relaxed text-neutral-500">
                                 {spinning
                                     ? 'Колесо решает…'
                                     : 'Нажмите «Крутить», чтобы получить приз. Баланс списывается сразу.'}
@@ -232,10 +238,10 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                     </section>
 
                     <section className="panel p-5">
-                        <p className="mono-label">Recent spins</p>
+                        <p className="mono-label">Последние прокрутки</p>
 
                         {history.length === 0 ? (
-                            <p className="mt-3 text-xs text-slate-500">Пока ни одной прокрутки.</p>
+                            <p className="mt-3 text-xs text-neutral-500">Пока ни одной прокрутки.</p>
                         ) : (
                             <ul className="mt-3 space-y-2">
                                 {history.map((spin) => (
@@ -243,13 +249,13 @@ export default function Wheel({ segments, cost, balance, history }: WheelProps) 
                                         key={spin.id}
                                         className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2"
                                     >
-                                        <span className="truncate text-[11.5px] text-slate-300">
+                                        <span className="truncate text-[13px] text-neutral-300">
                                             {spin.label}
                                         </span>
                                         <span
-                                            className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.1em] ${rarityStyles[spin.rarity] ?? rarityStyles.common}`}
+                                            className={`shrink-0 rounded border px-1.5 py-0.5 font-sans text-[12px] uppercase tracking-[0.1em] ${rarityStyles[spin.rarity] ?? rarityStyles.common}`}
                                         >
-                                            {spin.rarity}
+                                            {rarityLabel(spin.rarity)}
                                         </span>
                                     </li>
                                 ))}

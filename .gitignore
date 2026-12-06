@@ -20,3 +20,8 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+.tools/
+
+/playwright-report
+/test-results

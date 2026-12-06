@@ -11,7 +11,22 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(PetSkinSeeder::class);
+        // Catalogue is safe to seed everywhere.
+        $this->call([
+            AchievementSeeder::class,
+            PetSpeciesSeeder::class,
+            PetSkinSeeder::class,
+            ExtraCatalogSeeder::class,
+            AdmHamEgpSeeder::class,
+            XIVSkinSeeder::class,
+            XIVMishaSeeder::class,
+            WheelPrizeSeeder::class,
+        ]);
+
+        // Demo accounts and demo orders must never exist in production.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
 
         $admin = User::updateOrCreate(
             ['email' => 'admin@example.com'],
@@ -64,11 +79,11 @@ class DatabaseSeeder extends Seeder
         Order::updateOrCreate(
             [
                 'user_id' => $testUsers[0]->id,
-                'title' => 'City Library: Lending System',
+                'title' => 'Городская библиотека: система выдачи',
             ],
             [
-                'description' => 'Model a lending system for the central library. Readers borrow copies of books, and every loan must keep a complete history.',
-                'reward' => 450.00,
+                'description' => 'Спроектируйте систему выдачи для центральной библиотеки. Читатели берут экземпляры книг, и каждая выдача должна хранить полную историю.',
+                'reward' => (float) config('economy.order_rewards.easy', 1200),
                 'difficulty' => 'easy',
                 'status' => 'pending',
                 'target_schema' => [
@@ -121,13 +136,13 @@ class DatabaseSeeder extends Seeder
                     [
                         'id' => 'cascade_loan_history',
                         'type' => 'cascade_conflict',
-                        'description' => 'Deleting a reader must not erase their loan history. Use ON DELETE RESTRICT for loans.reader_id.',
+                        'description' => 'Удаление читателя не должно стирать историю выдач. Используйте ON DELETE RESTRICT для loans.reader_id.',
                         'severity' => 'high',
                     ],
                     [
                         'id' => 'book_vs_copy',
                         'type' => 'normalization_slip',
-                        'description' => 'A physical copy is a separate entity from a title. Loans must reference book_copies, not books.',
+                        'description' => 'Физический экземпляр — отдельная сущность, не равная изданию. Выдачи должны ссылаться на book_copies, а не на books.',
                         'severity' => 'medium',
                     ],
                 ],
@@ -137,11 +152,11 @@ class DatabaseSeeder extends Seeder
         Order::updateOrCreate(
             [
                 'user_id' => $testUsers[1]->id,
-                'title' => 'Coffee Shop: Daily Orders',
+                'title' => 'Кофейня: ежедневные заказы',
             ],
             [
-                'description' => 'Design the schema for a coffee shop that tracks beverages, modifiers, orders and payments. Keep the payment history immutable.',
-                'reward' => 900.00,
+                'description' => 'Спроектируйте схему для кофейни: напитки, модификаторы, заказы и оплаты. История платежей должна быть неизменяемой.',
+                'reward' => (float) config('economy.order_rewards.hard', 3000),
                 'difficulty' => 'hard',
                 'status' => 'pending',
                 'target_schema' => [
@@ -197,19 +212,19 @@ class DatabaseSeeder extends Seeder
                     [
                         'id' => 'price_drift',
                         'type' => 'denormalization',
-                        'description' => 'Copying the current beverage price into order_items without keeping unit_price at purchase time causes price drift after menu changes.',
+                        'description' => 'Копирование текущей цены напитка в order_items без сохранения unit_price на момент покупки приводит к расхождению цен после изменения меню.',
                         'severity' => 'high',
                     ],
                     [
                         'id' => 'orphan_payment',
                         'type' => 'missing_constraint',
-                        'description' => 'A payment without a valid order must be impossible. Enforce a foreign key on payments.order_id.',
+                        'description' => 'Платёж без существующего заказа невозможен. Добавьте внешний ключ на payments.order_id.',
                         'severity' => 'medium',
                     ],
                     [
                         'id' => 'total_mismatch',
                         'type' => 'aggregate_trap',
-                        'description' => 'Do not store a duplicated order total unless it is derived and protected. Sum order_items instead.',
+                        'description' => 'Не храните дублирующую сумму заказа, если она не вычисляется и не защищена. Суммируйте order_items.',
                         'severity' => 'low',
                     ],
                 ],

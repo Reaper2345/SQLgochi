@@ -119,11 +119,11 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
     return (
         <GameLayout
             title={order.title}
-            eyebrow="SQL terminal"
+            eyebrow="SQL-терминал"
             subtitle="Пишите запросы к своей схеме. Только SELECT, INSERT и UPDATE — остальное блокирует защита."
             actions={
                 <div className="flex items-center gap-2">
-                    <span className="rounded-lg border border-cyan-300/20 bg-cyan-300/[0.07] px-3 py-2 font-mono text-[10px] text-cyan-200">
+                    <span className="rounded-lg border border-[#c9a961]/20 bg-[#c9a961]/[0.07] px-3 py-2 font-sans text-[12px] text-[#e0cb96]">
                         {sandbox}
                     </span>
                     {order.status === 'ready_for_queries' && (
@@ -137,18 +137,18 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                         </button>
                     )}
                     <Link href="/orders" className="btn-ghost px-3 py-2 text-xs">
-                        Back to orders
+                        К списку заказов
                     </Link>
                 </div>
             }
         >
-            <Head title={`Terminal · ${order.title}`} />
+            <Head title={`Терминал · ${order.title}`} />
 
             <div className="grid gap-5 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
                 <div className="space-y-5">
                     <section className="panel p-5">
-                        <p className="mono-label">Client brief</p>
-                        <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                        <p className="mono-label">Бриф клиента</p>
+                        <p className="mt-3 text-xs leading-relaxed text-neutral-400">
                             {order.description}
                         </p>
 
@@ -158,19 +158,19 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                     key={table.name}
                                     className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5"
                                 >
-                                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-cyan-200/90">
+                                    <p className="font-sans text-[12.5px] font-semibold uppercase tracking-[0.08em] text-[#e0cb96]/90">
                                         {table.name}
                                     </p>
                                     <ul className="mt-1.5 space-y-0.5">
                                         {table.columns.map((column) => (
                                             <li
                                                 key={`${table.name}-${column.name}`}
-                                                className="flex items-baseline justify-between gap-2 font-mono text-[10px] text-slate-500"
+                                                className="flex items-baseline justify-between gap-2 font-sans text-[12px] text-neutral-500"
                                             >
-                                                <span className="truncate text-slate-400">
+                                                <span className="truncate text-neutral-400">
                                                     {column.name}
                                                 </span>
-                                                <span className="shrink-0 text-[9px] text-slate-600">
+                                                <span className="shrink-0 text-[12px] text-neutral-600">
                                                     {column.type ?? 'column'}
                                                 </span>
                                             </li>
@@ -189,12 +189,12 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                     key={example.label}
                                     type="button"
                                     onClick={() => setSql(example.sql)}
-                                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-left transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.06]"
+                                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-left transition hover:border-[#c9a961]/30 hover:bg-[#c9a961]/[0.06]"
                                 >
-                                    <span className="block text-[11px] font-medium text-slate-200">
+                                    <span className="block text-[12.5px] font-medium text-slate-200">
                                         {example.label}
                                     </span>
-                                    <span className="mt-0.5 block truncate font-mono text-[9.5px] text-slate-500">
+                                    <span className="mt-0.5 block truncate font-sans text-[12px] text-neutral-500">
                                         {example.sql}
                                     </span>
                                 </button>
@@ -206,10 +206,10 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                 <div className="space-y-5">
                     <section className="panel overflow-hidden">
                         <div className="panel-header">
-                            <span className="mono-label">Editor</span>
+                            <span className="mono-label">Редактор</span>
                             <div className="flex items-center gap-2">
-                                <span className="hidden font-mono text-[9px] uppercase tracking-[0.14em] text-slate-600 sm:inline">
-                                    Ctrl / Cmd + Enter
+                                <span className="hidden font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600 sm:inline">
+                                    Ctrl / ⌘ + Enter
                                 </span>
                                 <button
                                     type="button"
@@ -217,7 +217,7 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                     disabled={running}
                                     className="btn-primary px-3.5 py-1.5 text-xs"
                                 >
-                                    {running ? 'Выполняется…' : 'Run query'}
+                                    {running ? 'Выполняется…' : 'Запустить query'}
                                 </button>
                             </div>
                         </div>
@@ -231,8 +231,8 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                 onChange={(value) => setSql(value ?? '')}
                                 options={monacoOptions}
                                 loading={
-                                    <div className="flex h-[300px] items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">
-                                        loading editor…
+                                    <div className="flex h-[300px] items-center justify-center font-sans text-[12.5px] uppercase tracking-[0.14em] text-neutral-600">
+                                        загружаем редактор…
                                     </div>
                                 }
                                 onMount={(editor, monaco) => {
@@ -248,15 +248,15 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
 
                         <div className="px-4 py-3 sm:px-5">
                             <div className="flex items-center justify-between gap-3">
-                                <p className="mono-label">Output</p>
-                                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-600">
+                                <p className="mono-label">Результат</p>
+                                <span className="font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600">
                                     {elapsed !== null ? `${elapsed} ms` : '—'}
                                 </span>
                             </div>
 
                             <div className="mt-3">
                                 {error && (
-                                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-rose-400/30 bg-rose-500/[0.08] px-3 py-2.5 font-mono text-[11px] leading-relaxed text-rose-200">
+                                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-[#b57d76]/30 bg-[#a26b64]/[0.08] px-3 py-2.5 font-sans text-[12.5px] leading-relaxed text-rose-200">
                                         {error}
                                     </pre>
                                 )}
@@ -264,11 +264,11 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                 {!error && result?.kind === 'select' && (
                                     <div>
                                         <div className="mb-2 flex items-center justify-between gap-3">
-                                            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300/80">
+                                            <p className="font-sans text-[12px] uppercase tracking-[0.14em] text-[#9caf8e]/80">
                                                 {result.row_count ?? 0} row
                                                 {(result.row_count ?? 0) === 1 ? '' : 's'}
                                             </p>
-                                            <p className="font-mono text-[9px] text-slate-600">
+                                            <p className="font-sans text-[12px] text-neutral-600">
                                                 {(result.columns ?? []).length} columns
                                             </p>
                                         </div>
@@ -280,7 +280,7 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                                         {(result.columns ?? []).map((column) => (
                                                             <th
                                                                 key={column}
-                                                                className="whitespace-nowrap border-b border-white/[0.08] px-3 py-2 font-mono text-[9.5px] uppercase tracking-[0.1em] text-cyan-200/80"
+                                                                className="whitespace-nowrap border-b border-white/[0.08] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.1em] text-[#e0cb96]/80"
                                                             >
                                                                 {column}
                                                             </th>
@@ -296,7 +296,7 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                                             {(result.columns ?? []).map((column) => (
                                                                 <td
                                                                     key={`${rowIndex}-${column}`}
-                                                                    className="whitespace-nowrap border-b border-white/[0.04] px-3 py-1.5 font-mono text-[10.5px] text-slate-300"
+                                                                    className="whitespace-nowrap border-b border-white/[0.04] px-3 py-1.5 font-sans text-[12px] text-neutral-300"
                                                                 >
                                                                     {cellValue(row[column])}
                                                                 </td>
@@ -307,8 +307,8 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                             </table>
 
                                             {(result.rows ?? []).length === 0 && (
-                                                <p className="px-3 py-6 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">
-                                                    empty result set
+                                                <p className="px-3 py-6 text-center font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600">
+                                                    пустой результат
                                                 </p>
                                             )}
                                         </div>
@@ -316,14 +316,14 @@ export default function Terminal({ order, sandbox, examples }: TerminalProps) {
                                 )}
 
                                 {!error && result?.kind === 'write' && (
-                                    <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/[0.07] px-3 py-2.5 font-mono text-[11px] text-emerald-200">
+                                    <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/[0.07] px-3 py-2.5 font-sans text-[12.5px] text-[#b3c4a6]">
                                         {result.message}
                                     </div>
                                 )}
 
                                 {!error && !result && (
-                                    <div className="rounded-lg border border-dashed border-white/[0.1] px-3 py-6 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">
-                                        run a statement to see output
+                                    <div className="rounded-lg border border-dashed border-white/[0.1] px-3 py-6 text-center font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600">
+                                        выполните запрос, чтобы увидеть результат
                                     </div>
                                 )}
                             </div>

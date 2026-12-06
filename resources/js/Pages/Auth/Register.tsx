@@ -1,6 +1,16 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AuthLayout from '../../Layouts/AuthLayout';
+
+const ALLOWED_DOMAINS = ['mail.ru', 'inbox.ru'];
+const DOMAIN_HINT = 'Только почта @mail.ru или @inbox.ru';
+
+function hasAllowedDomain(email: string): boolean {
+    const domain = email.split('@')[1]?.toLowerCase().trim() ?? '';
+
+    return ALLOWED_DOMAINS.includes(domain);
+}
 
 export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -10,25 +20,41 @@ export default function Register() {
         password_confirmation: '',
     });
 
+    const [clientError, setClientError] = useState<string | null>(null);
+
+    const emailTouched = data.email.includes('@');
+    const emailLooksWrong = emailTouched && !hasAllowedDomain(data.email);
+
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+
+        if (!hasAllowedDomain(data.email)) {
+            setClientError('Регистрация доступна только с почтой @mail.ru или @inbox.ru.');
+
+            return;
+        }
+
+        setClientError(null);
+
         post('/register', {
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
 
+    const emailError = clientError ?? errors.email;
+
     return (
         <AuthLayout
-            eyebrow="New architect"
-            title="Build your first habitat."
-            subtitle="Create an account, receive a companion and start turning database blueprints into Yuan."
+            eyebrow="Новый архитектор"
+            title="Соберите первый дом."
+            subtitle="Создайте аккаунт, получите питомца и начните превращать схемы баз данных в юани."
         >
-            <Head title="Create account" />
+            <Head title="Регистрация" />
 
             <form onSubmit={submit} className="space-y-4">
                 <div>
                     <label htmlFor="name" className="field-label">
-                        Architect name
+                        Имя архитектора
                     </label>
                     <input
                         id="name"
@@ -39,15 +65,15 @@ export default function Register() {
                         autoFocus
                         required
                         onChange={(event) => setData('name', event.target.value)}
-                        className={`field-input ${errors.name ? 'border-rose-400/50' : ''}`}
-                        placeholder="Ada Lovelace"
+                        className={`field-input ${errors.name ? 'border-[#b57d76]/50' : ''}`}
+                        placeholder="Ада Лавлейс"
                     />
                     {errors.name && <p className="field-error">{errors.name}</p>}
                 </div>
 
                 <div>
                     <label htmlFor="email" className="field-label">
-                        Email address
+                        Почта
                     </label>
                     <input
                         id="email"
@@ -56,16 +82,26 @@ export default function Register() {
                         value={data.email}
                         autoComplete="username"
                         required
-                        onChange={(event) => setData('email', event.target.value)}
-                        className={`field-input ${errors.email ? 'border-rose-400/50' : ''}`}
-                        placeholder="architect@example.com"
+                        onChange={(event) => {
+                            setData('email', event.target.value);
+                            setClientError(null);
+                        }}
+                        className={`field-input ${emailError ? 'border-[#b57d76]/50' : ''}`}
+                        placeholder="architect@mail.ru"
+                        aria-describedby="email-domain-hint"
                     />
-                    {errors.email && <p className="field-error">{errors.email}</p>}
+                    <p
+                        id="email-domain-hint"
+                        className={`mt-2 text-[12.5px] ${emailLooksWrong ? 'text-[#c98f87]' : 'text-barber-muted'}`}
+                    >
+                        {DOMAIN_HINT}
+                    </p>
+                    {emailError && <p className="field-error">{emailError}</p>}
                 </div>
 
                 <div>
                     <label htmlFor="password" className="field-label">
-                        Password
+                        Пароль
                     </label>
                     <input
                         id="password"
@@ -75,15 +111,15 @@ export default function Register() {
                         autoComplete="new-password"
                         required
                         onChange={(event) => setData('password', event.target.value)}
-                        className={`field-input ${errors.password ? 'border-rose-400/50' : ''}`}
-                        placeholder="At least 8 characters"
+                        className={`field-input ${errors.password ? 'border-[#b57d76]/50' : ''}`}
+                        placeholder="Минимум 8 символов"
                     />
                     {errors.password && <p className="field-error">{errors.password}</p>}
                 </div>
 
                 <div>
                     <label htmlFor="password_confirmation" className="field-label">
-                        Confirm password
+                        Повторите пароль
                     </label>
                     <input
                         id="password_confirmation"
@@ -96,9 +132,9 @@ export default function Register() {
                             setData('password_confirmation', event.target.value)
                         }
                         className={`field-input ${
-                            errors.password_confirmation ? 'border-rose-400/50' : ''
+                            errors.password_confirmation ? 'border-[#b57d76]/50' : ''
                         }`}
-                        placeholder="Repeat your password"
+                        placeholder="Ещё раз пароль"
                     />
                     {errors.password_confirmation && (
                         <p className="field-error">{errors.password_confirmation}</p>
@@ -110,35 +146,23 @@ export default function Register() {
                     disabled={processing}
                     className="btn-primary w-full py-3"
                 >
-                    {processing ? 'Creating habitat…' : 'Create account'}
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-4 w-4"
-                        aria-hidden="true"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
+                    {processing ? 'Создаём дом…' : 'Создать аккаунт'}
                 </button>
             </form>
 
-            <p className="mt-6 text-sm text-slate-500">
-                Already registered?{' '}
+            <p className="mt-6 text-sm text-barber-muted">
+                Уже с нами?{' '}
                 <Link
                     href="/login"
-                    className="font-medium text-cyan-200 transition hover:text-cyan-100"
+                    className="font-medium text-signal-soft transition hover:text-signal"
                 >
-                    Sign in to your terminal
+                    Войти в терминал
                 </Link>
             </p>
 
-            <p className="mt-6 border-t border-white/[0.06] pt-5 text-[11px] leading-relaxed text-slate-600">
-                Every new architect starts with ¥1,000.00 and a companion that depends on
-                them. Feed it, train it, and never let hunger reach zero.
+            <p className="mt-6 border-t border-barber-line pt-5 text-[12.5px] leading-relaxed text-neutral-600">
+                Каждый новый архитектор начинает с ¥1 000 и питомца, который от него зависит.
+                Кормите его, тренируйте и не давайте сытости упасть до нуля.
             </p>
         </AuthLayout>
     );

@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -14,116 +15,125 @@
     }
 
     body {
-        @apply bg-ink-950 font-sans text-slate-200 antialiased;
+        @apply bg-barber-black font-sans text-base font-light text-barber-text antialiased;
+        font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    }
+
+    h1,
+    h2,
+    h3,
+    .font-display {
+        font-family: 'Playfair Display', ui-serif, Georgia, serif;
+        @apply font-normal tracking-tight;
     }
 
     ::selection {
-        @apply bg-cyan-300/30 text-white;
+        @apply bg-signal/30 text-white;
     }
 
     input:-webkit-autofill,
     input:-webkit-autofill:hover,
     input:-webkit-autofill:focus {
-        -webkit-text-fill-color: #f8fafc;
-        -webkit-box-shadow: 0 0 0 1000px #07121e inset;
+        -webkit-text-fill-color: #f5f5f5;
+        -webkit-box-shadow: 0 0 0 1000px #141414 inset;
         transition: background-color 5000s ease-in-out 0s;
     }
 }
 
 @layer components {
     .app-bg {
-        background-color: #040a12;
+        background-color: #0a0a0a;
         background-image:
-            radial-gradient(circle at 18% -8%, rgba(34, 211, 238, 0.13), transparent 34rem),
-            radial-gradient(circle at 100% 12%, rgba(245, 158, 11, 0.07), transparent 28rem),
-            linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-        background-size: auto, auto, 44px 44px, 44px 44px;
+            radial-gradient(ellipse at 12% -10%, rgba(201, 169, 97, 0.07), transparent 40rem),
+            radial-gradient(ellipse at 100% 0%, rgba(201, 169, 97, 0.035), transparent 34rem);
     }
 
     .auth-bg {
-        background-color: #040a12;
+        background-color: #0a0a0a;
         background-image:
-            radial-gradient(circle at 12% 18%, rgba(34, 211, 238, 0.14), transparent 30rem),
-            radial-gradient(circle at 86% 82%, rgba(94, 234, 212, 0.08), transparent 26rem),
-            linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
-        background-size: auto, auto, 52px 52px, 52px 52px;
+            radial-gradient(ellipse at 8% 10%, rgba(201, 169, 97, 0.09), transparent 38rem),
+            radial-gradient(ellipse at 92% 90%, rgba(201, 169, 97, 0.05), transparent 30rem);
     }
 
     .panel {
-        @apply rounded-2xl border border-white/[0.08] bg-ink-900/75 shadow-panel backdrop-blur-xl;
+        @apply rounded-2xl border border-barber-line bg-barber-panel/95 shadow-panel;
     }
 
     .panel-header {
-        @apply flex items-center justify-between gap-4 border-b border-white/[0.07] px-5 py-4 sm:px-6;
+        @apply flex items-center justify-between gap-4 border-b border-barber-line px-5 py-4 sm:px-6;
     }
 
     .mono-label {
-        @apply font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500;
+        @apply font-sans text-[12px] font-medium uppercase tracking-label text-barber-muted;
     }
 
     .btn,
     .btn-primary,
     .btn-ghost,
     .btn-quiet {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60 disabled:cursor-not-allowed disabled:opacity-60;
+        @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-[14px] font-medium tracking-wide transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/50 disabled:cursor-not-allowed disabled:opacity-40;
     }
 
     .btn-primary {
-        @apply bg-cyan-300 text-ink-950 shadow-[0_0_30px_-10px_rgba(34,211,238,0.8)] hover:bg-cyan-200 active:translate-y-px;
+        @apply bg-signal text-barber-black hover:bg-signal-bright active:translate-y-px;
     }
 
     .btn-ghost {
-        @apply border border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20 hover:bg-white/[0.06];
+        @apply border border-barber-line bg-transparent text-barber-text hover:border-signal/40 hover:bg-white/[0.03];
     }
 
     .btn-quiet {
-        @apply px-3 py-2 text-slate-400 hover:bg-white/[0.05] hover:text-white;
+        @apply px-3 py-2 text-barber-muted hover:bg-white/[0.04] hover:text-barber-text;
     }
 
     .field-label {
-        @apply mb-2 block text-[13px] font-medium text-slate-300;
+        @apply mb-2 block text-[12.5px] font-medium uppercase tracking-label text-barber-muted;
     }
 
     .field-input {
-        @apply w-full rounded-xl border border-white/10 bg-ink-950/70 px-4 py-3 text-sm text-slate-100 placeholder-slate-600 outline-none transition duration-200 focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10;
+        @apply w-full rounded-xl border border-barber-line bg-barber-black/70 px-4 py-3 text-sm font-light text-barber-text placeholder-neutral-600 outline-none transition duration-200 focus:border-signal/50 focus:ring-1 focus:ring-signal/20;
     }
 
     .field-error {
-        @apply mt-2 text-xs text-rose-300;
+        @apply mt-2 text-xs text-[#c98f87];
     }
 
     .nav-link {
-        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition duration-200 hover:bg-white/[0.04] hover:text-slate-100;
+        @apply relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-light text-barber-muted transition duration-200 hover:bg-white/[0.04] hover:text-barber-text;
     }
 
     .nav-link-active {
-        @apply bg-cyan-300/[0.08] text-cyan-200;
+        @apply bg-signal/[0.08] text-signal-soft;
     }
 
     .nav-link-active::before {
         content: '';
-        @apply absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-cyan-300;
+        @apply absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-signal;
     }
 
     .stat-bar {
-        @apply h-2 overflow-hidden rounded-full bg-white/[0.06];
+        @apply h-1.5 overflow-hidden rounded-full bg-white/[0.06];
     }
 
     .scanline {
-        background: linear-gradient(180deg, transparent, rgba(94, 234, 212, 0.16), transparent);
+        background: linear-gradient(180deg, transparent, rgba(201, 169, 97, 0.12), transparent);
     }
 }
 
-/* React Flow — dark console theme */
+/* React Flow — quiet graphite theme */
 .react-flow__controls {
-    @apply overflow-hidden rounded-lg border border-white/10 shadow-none;
+    @apply overflow-hidden rounded-xl border border-barber-line shadow-none;
 }
 
 .react-flow__controls-button {
-    @apply border-b border-white/[0.07] bg-ink-900 text-slate-300 transition hover:bg-ink-800 hover:text-white;
+    @apply border-b border-barber-line bg-barber-panel text-barber-muted transition hover:bg-barber-card hover:text-barber-text;
     fill: currentColor;
+    width: 32px;
+    height: 32px;
+}
+
+.react-flow__edge-text {
+    font-size: 12px;
 }
 
 .react-flow__controls-button:last-child {
@@ -135,30 +145,39 @@
 }
 
 .react-flow__minimap {
-    @apply bg-ink-900/90;
+    @apply bg-barber-panel;
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
-    stroke: #5eead4;
-}
-
-.react-flow__edge-textbg {
-    rx: 4px;
+    stroke: #d9b971;
 }
 
 .react-flow__handle {
     cursor: crosshair;
 }
 
-.react-flow__attribution {
-    @apply rounded-tl bg-ink-950/60 px-1.5 py-0.5 text-[9px] text-slate-700;
+.react-flow__attribution,
+.react-flow__attribution a {
+    @apply rounded-tl bg-barber-black/60 px-2 py-1 text-neutral-700;
+    font-size: 12px !important;
 }
 
 .react-flow__attribution a {
-    @apply text-slate-600;
+    @apply text-neutral-600;
 }
 
 .react-flow__node {
-    font-family: inherit;
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Rarity particles (legendary tier) — keyframes only, no assets. */
+@keyframes rarity-float {
+    0%, 100% { opacity: 0.35; transform: translateY(0); }
+    50% { opacity: 0.95; transform: translateY(-5px); }
+}
+
+.rarity-particle {
+    animation: rarity-float 3.2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+}

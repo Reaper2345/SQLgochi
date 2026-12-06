@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Inventory;
 use App\Models\Pet;
+use App\Models\PetSpecies;
 use App\Services\ShopService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -41,6 +43,19 @@ class ShopController extends Controller
                 ->values(),
             'inventory' => $inventory,
             'balance' => (float) $user->balance,
+            'species' => PetSpecies::where('is_active', true)->where('is_admin_only', false)
+                ->orderBy('sort_order')
+                ->get()
+                ->map(fn (PetSpecies $row): array => [
+                    'id' => $row->id,
+                    'slug' => $row->slug,
+                    'name' => $row->name,
+                    'rarity' => $row->rarity,
+                    'description' => $row->description,
+                    'sprite_type' => $row->sprite_type,
+                    'price' => (int) config("rarity.shop_prices.{$row->rarity}", 500),
+                ])
+                ->values(),
             'pet' => $pet instanceof Pet ? [
                 'id' => $pet->id,
                 'name' => $pet->name,
@@ -69,8 +84,51 @@ class ShopController extends Controller
         );
     }
 
-    public function useItem(Request $request, Inventory $inventory): RedirectResponse
+
+    /**
+     * Buys a pet species for Yuan and stores a pets row with species_id.
+     */
+    public function purchaseSpecies(Request $request, PetSpecies $species): RedirectResponse
     {
+        if (! $species->is_active || $species->is_admin_only) {
+            abort(404);
+        }
+
+        $price = (int) config("rarity.shop_prices.{$species->rarity}", 500);
+        $user = $request->user();
+
+        try {
+            $pet = DB::transaction(function () use ($user, $species, $price): Pet {
+            $locked = \App\Models\User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ((float) $locked->balance < $price) {
+                throw new \RuntimeException('Недостаточно ¥ для покупки питомца.');
+            }
+
+            $locked->decrement('balance', $price);
+
+            $owned = $locked->pets()->where('species_id', $species->id)->count();
+
+            return $locked->pets()->create([
+                'species_id' => $species->id,
+                'type' => $species->sprite_type,
+                'name' => $species->name.' '.($owned + 2),
+                'hunger' => 70,
+                'happiness' => 70,
+                'level' => 1,
+                'experience' => 0,
+                'is_active' => false,
+                'is_dead' => false,
+            ]);
+            });
+        } catch (RuntimeException $exception) {
+            return redirect()->route('shop.index')->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('shop.index')->with('success', "Куплен питомец «{$pet->name}» за {$price} ¥.");
+    }
+
+    public function useItem(Request $request, Inventory $inventory): RedirectResponse    {
         $pet = $request->user()->pet()->first();
 
         try {

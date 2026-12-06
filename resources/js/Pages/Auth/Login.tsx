@@ -4,9 +4,10 @@ import AuthLayout from '../../Layouts/AuthLayout';
 
 interface LoginProps {
     status?: string | null;
+    demo?: { email: string; password: string } | null;
 }
 
-export default function Login({ status }: LoginProps) {
+export default function Login({ status, demo }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -22,14 +23,14 @@ export default function Login({ status }: LoginProps) {
 
     return (
         <AuthLayout
-            eyebrow="Secure terminal"
-            title="Welcome back, architect."
-            subtitle="Your companion is waiting. Sign in to take new orders, protect your schema and keep the exchange running."
+            eyebrow="Защищённый терминал"
+            title="С возвращением, архитектор."
+            subtitle="Питомец ждёт. Войдите, чтобы брать заказы, защищать схему и поддерживать биржу."
         >
-            <Head title="Sign in" />
+            <Head title="Вход" />
 
             {status && (
-                <div className="mb-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-3 text-sm text-emerald-100">
+                <div className="mb-5 rounded-xl border border-[#9caf8e]/20 bg-[#9caf8e]/[0.07] px-4 py-3 text-sm text-emerald-100">
                     {status}
                 </div>
             )}
@@ -37,7 +38,7 @@ export default function Login({ status }: LoginProps) {
             <form onSubmit={submit} className="space-y-5">
                 <div>
                     <label htmlFor="email" className="field-label">
-                        Email address
+                        Почта
                     </label>
                     <input
                         id="email"
@@ -48,7 +49,7 @@ export default function Login({ status }: LoginProps) {
                         autoFocus
                         required
                         onChange={(event) => setData('email', event.target.value)}
-                        className={`field-input ${errors.email ? 'border-rose-400/50' : ''}`}
+                        className={`field-input ${errors.email ? 'border-[#b57d76]/50' : ''}`}
                         placeholder="architect@example.com"
                     />
                     {errors.email && <p className="field-error">{errors.email}</p>}
@@ -56,7 +57,7 @@ export default function Login({ status }: LoginProps) {
 
                 <div>
                     <label htmlFor="password" className="field-label">
-                        Password
+                        Пароль
                     </label>
                     <input
                         id="password"
@@ -66,26 +67,29 @@ export default function Login({ status }: LoginProps) {
                         autoComplete="current-password"
                         required
                         onChange={(event) => setData('password', event.target.value)}
-                        className={`field-input ${errors.password ? 'border-rose-400/50' : ''}`}
+                        className={`field-input ${errors.password ? 'border-[#b57d76]/50' : ''}`}
                         placeholder="••••••••"
                     />
                     {errors.password && <p className="field-error">{errors.password}</p>}
                 </div>
 
                 <div className="flex items-center justify-between gap-4">
-                    <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-400">
+                    <label className="flex cursor-pointer items-center gap-2.5 text-xs text-neutral-400">
                         <input
                             type="checkbox"
                             name="remember"
                             checked={data.remember}
                             onChange={(event) => setData('remember', event.target.checked)}
-                            className="h-4 w-4 rounded border-white/15 bg-ink-950 accent-cyan-300"
+                            className="h-4 w-4 rounded border-white/15 bg-ink-950 accent-[#c9a961]"
                         />
-                        Remember this terminal
+                        Запомнить терминал
                     </label>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-600">
-                        encrypted
-                    </span>
+                    <Link
+                        href="/forgot-password"
+                        className="font-sans text-[12px] uppercase tracking-[0.16em] text-neutral-500 transition hover:text-[#e0cb96]"
+                    >
+                        забыли пароль?
+                    </Link>
                 </div>
 
                 <button
@@ -93,7 +97,7 @@ export default function Login({ status }: LoginProps) {
                     disabled={processing}
                     className="btn-primary w-full py-3"
                 >
-                    {processing ? 'Opening terminal…' : 'Enter the exchange'}
+                    {processing ? 'Открываем терминал…' : 'Войти на биржу'}
                     <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -109,19 +113,21 @@ export default function Login({ status }: LoginProps) {
                 </button>
             </form>
 
-            <p className="mt-6 text-sm text-slate-500">
-                New to the exchange?{' '}
+            <p className="mt-6 text-sm text-neutral-500">
+                Впервые на бирже?{' '}
                 <Link
                     href="/register"
-                    className="font-medium text-cyan-200 transition hover:text-cyan-100"
+                    className="font-medium text-[#e0cb96] transition hover:text-cyan-100"
                 >
-                    Create an architect account
+                    Создать аккаунт архитектора
                 </Link>
             </p>
 
-            <div className="mt-7 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 font-mono text-[10px] leading-relaxed text-slate-500">
-                <span className="text-slate-600">demo_access</span> // admin@example.com : password
-            </div>
+            {demo && (
+                <div className="mt-7 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 font-sans text-[12px] leading-relaxed text-neutral-500">
+                    <span className="text-neutral-600">демо-доступ</span> // {demo.email} : {demo.password}
+                </div>
+            )}
         </AuthLayout>
     );
 }

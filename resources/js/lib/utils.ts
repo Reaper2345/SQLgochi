@@ -26,9 +26,10 @@ export const petVisuals: Record<
     PetType,
     { emoji: string; label: string; accent: string }
 > = {
-    kitten: { emoji: '🐱', label: 'Kitten', accent: 'from-cyan-300/20 to-sky-500/5' },
-    cat: { emoji: '🐈', label: 'Cat', accent: 'from-amber-300/20 to-orange-500/5' },
-    matted_cat: { emoji: '😾', label: 'Matted Cat', accent: 'from-violet-300/20 to-fuchsia-500/5' },
-    hamster: { emoji: '🐹', label: 'Hamster', accent: 'from-rose-300/20 to-amber-500/5' },
-    dog: { emoji: '🐕', label: 'Dog', accent: 'from-emerald-300/20 to-teal-500/5' },
+    kitten: { emoji: '🐱', label: 'Котёнок', accent: 'from-[#c9a961]/20 to-[#8a7442]/5' },
+    cat: { emoji: '🐈', label: 'Кот', accent: 'from-[#c9a961]/20 to-[#6b4f2a]/5' },
+    matted_cat: { emoji: '😾', label: 'Маттый кот', accent: 'from-[#b8a9c9]/20 to-[#8a7442]/5' },
+    hamster: { emoji: '🐹', label: 'Хомяк', accent: 'from-[#c98f87]/20 to-amber-500/5' },
+    dog: { emoji: '🐕', label: 'Пёс', accent: 'from-[#9caf8e]/20 to-teal-500/5' },
+    adm_ham_egp: { emoji: '👑', label: 'AA24', accent: 'from-[#c9a961]/25 to-[#2c5d8f]/10' },
 };

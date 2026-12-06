@@ -22,7 +22,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => fn () => $request->user()?->only([
+                'user' => fn () => $request->user() === null ? null : [
+                    ...$request->user()->only([
                     'id',
                     'name',
                     'email',
@@ -31,8 +32,11 @@ class HandleInertiaRequests extends Middleware
                     'avatar_path',
                     'bio',
                     'email_verified_at',
-                ]),
+                    ]),
+                    'unread_notifications' => app(\App\Services\NotificationService::class)->unreadCount($request->user()->id),
+                ],
             ],
+            'timezone' => config('app.timezone'),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

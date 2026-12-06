@@ -12,10 +12,12 @@ class Pet extends Model
 
     protected $fillable = [
         'user_id',
+        'species_id',
         'type',
         'name',
         'hunger',
         'happiness',
+        'last_decay_at',
         'level',
         'experience',
         'is_active',
@@ -27,6 +29,7 @@ class Pet extends Model
         return [
             'hunger' => 'integer',
             'happiness' => 'integer',
+            'last_decay_at' => 'datetime',
             'level' => 'integer',
             'experience' => 'integer',
             'is_active' => 'boolean',
@@ -37,6 +40,31 @@ class Pet extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function stageLabel(): string
+    {
+        return match (true) {
+            $this->level >= 10 => 'Мастер',
+            $this->level >= 6 => 'Взрослый',
+            $this->level >= 3 => 'Подросток',
+            default => 'Детёныш',
+        };
+    }
+
+    public function nextStageLevel(): int
+    {
+        return match (true) {
+            $this->level >= 10 => 10,
+            $this->level >= 6 => 10,
+            $this->level >= 3 => 6,
+            default => 3,
+        };
+    }
+
+    public function species(): BelongsTo
+    {
+        return $this->belongsTo(PetSpecies::class, 'species_id');
     }
 
     /**

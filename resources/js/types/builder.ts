@@ -49,6 +49,7 @@ export interface SchemaColumn {
 export interface TableNodeData {
     table: string;
     columns: SchemaColumn[];
+    unconnected?: boolean;
 }
 
 export interface DiagramNode {

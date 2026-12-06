@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
     Background,
@@ -84,7 +85,7 @@ function buildPalette(order: OrderPayload): { entities: PaletteItem[]; attribute
             kind: 'entity' as const,
             key: `table:${table.name}`,
             label: table.name,
-            hint: `${table.columns.length} columns`,
+            hint: `колонок: ${table.columns.length}`,
             columns: table.columns.map((column) => ({
                 name: column.name,
                 type: column.type ?? 'varchar(255)',
@@ -106,7 +107,7 @@ function buildPalette(order: OrderPayload): { entities: PaletteItem[]; attribute
                 kind: 'attribute',
                 key: `column:${column.name}`,
                 label: column.name,
-                hint: column.type ?? 'attribute',
+                hint: column.type ?? 'атрибут',
                 type: column.type ?? 'varchar(255)',
             });
         });
@@ -153,7 +154,7 @@ function initialEdges(order: OrderPayload): Edge[] {
         labelStyle: {
             fill: '#a5f3fc',
             fontFamily: 'JetBrains Mono, ui-monospace, monospace',
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: 600,
         },
         labelBgStyle: { fill: '#07121e', stroke: '#22d3ee55' },
@@ -162,7 +163,14 @@ function initialEdges(order: OrderPayload): Edge[] {
     }));
 }
 
-function relationEdge(connection: Connection, relation: RelationType, id: string): Edge {
+type ValidConnection = {
+    source: string;
+    target: string;
+    sourceHandle?: string | null;
+    targetHandle?: string | null;
+};
+
+function relationEdge(connection: ValidConnection, relation: RelationType, id: string): Edge {
     return {
         ...connection,
         id,
@@ -187,7 +195,94 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
     const [nodes, setNodes, onNodesChange] = useNodesState<TableNodeData>(initialNodes(order));
     const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges(order));
     const [instance, setInstance] = useState<ReactFlowInstance | null>(null);
+    const historyRef = useRef<Array<{ nodes: Node<TableNodeData>[]; edges: Edge[] }>>([]);
+    const historyIndexRef = useRef(-1);
+    const suppressHistoryRef = useRef(false);
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
     const [pending, setPending] = useState<Connection | null>(null);
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+
+            event.preventDefault();
+            restoreHistory(historyIndexRef.current + (event.shiftKey ? 1 : -1));
+        };
+
+        window.addEventListener('keydown', onKey);
+
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
+    useEffect(() => {
+        if (suppressHistoryRef.current) {
+            suppressHistoryRef.current = false;
+
+            return;
+        }
+
+        const timer = window.setTimeout(() => {
+            const snapshot = { nodes, edges } as { nodes: Node<TableNodeData>[]; edges: Edge[] };
+            const current = historyRef.current[historyIndexRef.current];
+
+            if (current !== undefined && JSON.stringify(current) === JSON.stringify(snapshot)) {
+                return;
+            }
+
+            historyRef.current = historyRef.current.slice(0, historyIndexRef.current + 1);
+            historyRef.current.push(snapshot);
+
+            if (historyRef.current.length > 40) historyRef.current.shift();
+
+            historyIndexRef.current = historyRef.current.length - 1;
+            setCanUndo(historyIndexRef.current > 0);
+            setCanRedo(false);
+        }, 350);
+
+        return () => window.clearTimeout(timer);
+    }, [nodes, edges]);
+
+    const restoreHistory = (index: number) => {
+        const snapshot = historyRef.current[index];
+
+        if (snapshot === undefined) return;
+
+        suppressHistoryRef.current = true;
+        historyIndexRef.current = index;
+        setNodes(snapshot.nodes);
+        setEdges(snapshot.edges);
+        setCanUndo(index > 0);
+        setCanRedo(index < historyRef.current.length - 1);
+    };
+
+    const connectedIds = useMemo(
+        () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
+        [edges],
+    );
+
+    const flowNodes = useMemo(
+        () =>
+            nodes.map((node) => ({
+                ...node,
+                data: {
+                    ...node.data,
+                    unconnected: edges.length > 0 && !connectedIds.has(node.id),
+                },
+            })),
+        [nodes, edges, connectedIds],
+    );
+
+    const autoLayout = () => {
+        setNodes((current) =>
+            current.map((node, index) => ({
+                ...node,
+                position: { x: 80 + (index % 3) * 300, y: 80 + Math.floor(index / 3) * 270 },
+            })),
+        );
+
+        window.setTimeout(() => instance?.fitView({ padding: 0.2, duration: 300 }), 80);
+    };
     const [hardcore, setHardcore] = useState<boolean>(Boolean(order.user_schema?.hardcore));
     const [secondsLeft, setSecondsLeft] = useState(HARDCORE_SECONDS);
     const [saving, setSaving] = useState(false);
@@ -452,14 +547,36 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
         setPending(connection);
     }, []);
 
+    // Esc закрывает выбор типа связи.
+    useEffect(() => {
+        if (pending === null) return;
+
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setPending(null);
+            }
+        };
+
+        window.addEventListener('keydown', onKey);
+
+        return () => window.removeEventListener('keydown', onKey);
+    }, [pending]);
+
     const confirmRelation = useCallback(
         (relation: RelationType) => {
-            if (!pending) {
+            if (!pending?.source || !pending?.target) {
                 return;
             }
 
+            const connection: ValidConnection = {
+                source: pending.source,
+                target: pending.target,
+                sourceHandle: pending.sourceHandle,
+                targetHandle: pending.targetHandle,
+            };
+
             setEdges((current) =>
-                addEdge(relationEdge(pending, relation, `edge-${Date.now().toString(36)}`), current),
+                addEdge(relationEdge(connection, relation, `edge-${Date.now().toString(36)}`), current),
             );
             setPending(null);
         },
@@ -488,7 +605,7 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
 
         router.post(
             `/orders/${order.id}/save`,
-            { schema },
+            { schema: schema as unknown as FormDataConvertible },
             {
                 preserveScroll: true,
                 onStart: () => setSaving(true),
@@ -503,14 +620,14 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
 
     return (
         <div className="flex h-screen flex-col overflow-hidden bg-ink-950 text-slate-200">
-            <Head title={`Build · ${order.title}`} />
+            <Head title={`Схема · ${order.title}`} />
 
             <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-ink-950/90 px-4 py-3 backdrop-blur-xl sm:px-6">
                 <div className="flex min-w-0 items-center gap-3">
                     <Link
                         href="/orders"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition hover:border-white/20 hover:text-white"
-                        aria-label="Back to orders"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-neutral-400 transition hover:border-white/20 hover:text-white"
+                        aria-label="К списку заказов"
                     >
                         <svg
                             viewBox="0 0 24 24"
@@ -527,29 +644,29 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                     </Link>
 
                     <div className="min-w-0">
-                        <p className="mono-label text-cyan-300/70">ER constructor</p>
+                        <p className="mono-label text-[#c9a961]/70">ER-конструктор</p>
                         <h1 className="truncate text-sm font-semibold text-white">{order.title}</h1>
                     </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <span className="hidden rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-400 sm:inline-flex">
-                        {order.difficulty}
+                    <span className="hidden rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-400 sm:inline-flex">
+                        {order.difficulty === 'hard' ? 'СЛОЖНО' : 'ЛЕГКО'}
                     </span>
 
                     <button
                         type="button"
                         onClick={() => setHardcore((value) => !value)}
                         aria-pressed={hardcore}
-                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] transition ${
+                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 font-sans text-[12px] uppercase tracking-[0.14em] transition ${
                             hardcore
-                                ? 'border-rose-300/40 bg-rose-400/[0.12] text-rose-200'
-                                : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200'
+                                ? 'border-[#c98f87]/40 bg-[#b57d76]/[0.12] text-rose-200'
+                                : 'border-white/10 bg-white/[0.03] text-neutral-400 hover:border-white/20 hover:text-slate-200'
                         }`}
                     >
                         <span
                             className={`relative flex h-3.5 w-6 items-center rounded-full transition ${
-                                hardcore ? 'bg-rose-400/70' : 'bg-white/15'
+                                hardcore ? 'bg-[#b57d76]/70' : 'bg-white/15'
                             }`}
                         >
                             <span
@@ -558,15 +675,15 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                 }`}
                             />
                         </span>
-                        Hardcore
+                        Хардкор
                     </button>
 
                     {hardcore && (
                         <span
-                            className={`rounded-xl border px-3 py-2 font-mono text-xs tabular-nums ${
+                            className={`rounded-xl border px-3 py-2 font-sans text-xs tabular-nums ${
                                 timeExpired
-                                    ? 'animate-pulse border-rose-400/50 bg-rose-500/15 text-rose-200'
-                                    : 'border-amber-300/30 bg-amber-300/[0.08] text-amber-200'
+                                    ? 'animate-pulse border-[#b57d76]/50 bg-[#a26b64]/15 text-rose-200'
+                                    : 'border-[#c9a961]/30 bg-[#c9a961]/[0.08] text-[#e0cb96]'
                             }`}
                             aria-live="polite"
                         >
@@ -579,9 +696,39 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                             href={`/orders/${order.id}/terminal`}
                             className="btn-ghost px-3 py-2 text-xs"
                         >
-                            Terminal
+                            Терминал
                         </Link>
                     )}
+
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => restoreHistory(historyIndexRef.current - 1)}
+                            disabled={!canUndo}
+                            className="btn-ghost px-2.5 py-2 text-xs disabled:opacity-40"
+                            title="Отменить (Ctrl+Z)"
+                        >
+                            ↶
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => restoreHistory(historyIndexRef.current + 1)}
+                            disabled={!canRedo}
+                            className="btn-ghost px-2.5 py-2 text-xs disabled:opacity-40"
+                            title="Повторить (Ctrl+Shift+Z)"
+                        >
+                            ↷
+                        </button>
+                        <button
+                            type="button"
+                            onClick={autoLayout}
+                            disabled={nodes.length === 0}
+                            className="btn-ghost px-2.5 py-2 text-xs disabled:opacity-40"
+                            title="Авто-раскладка таблиц"
+                        >
+                            Раскладка
+                        </button>
+                    </div>
 
                     <button
                         type="button"
@@ -589,14 +736,14 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                         disabled={saving || nodes.length === 0 || timeExpired}
                         className="btn-primary px-4 py-2 text-xs"
                     >
-                        {saving ? 'Saving…' : 'Save schema'}
+                        {saving ? 'Сохраняем…' : 'Сохранить схему'}
                     </button>
                 </div>
             </header>
 
             {schemaError && (
-                <div className="shrink-0 border-b border-rose-400/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-100 sm:px-6">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-rose-300">
+                <div className="shrink-0 border-b border-[#b57d76]/30 bg-[#a26b64]/10 px-4 py-2.5 text-xs text-rose-100 sm:px-6">
+                    <p className="font-sans text-[12px] uppercase tracking-[0.14em] text-[#c98f87]">
                         Схема не принята
                     </p>
                     <p className="mt-1 leading-relaxed">{schemaError}</p>
@@ -605,13 +752,13 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
 
             <div className="flex min-h-0 flex-1">
                 <aside className="hidden w-[264px] shrink-0 flex-col overflow-y-auto border-r border-white/[0.08] bg-ink-900/60 p-4 sm:flex">
-                    <p className="mono-label">Client brief</p>
-                    <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mono-label">Бриф клиента</p>
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-neutral-500">
                         {order.description}
                     </p>
 
                     <div className="mt-5">
-                        <p className="mono-label">Entities</p>
+                        <p className="mono-label">Сущности</p>
                         <div className="mt-2 space-y-1.5">
                             {palette.entities.map((item) => (
                                 <button
@@ -626,9 +773,9 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                         event.dataTransfer.effectAllowed = 'move';
                                     }}
                                     onClick={() => handlePaletteClick(item)}
-                                    className="flex w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-left transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.06] active:translate-y-px"
+                                    className="flex w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-left transition hover:border-[#c9a961]/30 hover:bg-[#c9a961]/[0.06] active:translate-y-px"
                                 >
-                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-cyan-300/25 bg-cyan-300/10 text-cyan-200">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#c9a961]/25 bg-[#c9a961]/10 text-[#e0cb96]">
                                         <svg
                                             viewBox="0 0 24 24"
                                             fill="none"
@@ -644,10 +791,10 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                         </svg>
                                     </span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-[11.5px] font-medium text-slate-200">
+                                        <span className="block truncate text-[13px] font-medium text-slate-200">
                                             {item.label}
                                         </span>
-                                        <span className="block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">
+                                        <span className="block truncate font-sans text-[12px] uppercase tracking-[0.1em] text-neutral-600">
                                             {item.hint}
                                         </span>
                                     </span>
@@ -657,7 +804,7 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                     </div>
 
                     <div className="mt-6">
-                        <p className="mono-label">Attributes</p>
+                        <p className="mono-label">Атрибуты</p>
                         <div className="mt-2 space-y-1.5">
                             {palette.attributes.map((item) => (
                                 <button
@@ -672,23 +819,23 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                         event.dataTransfer.effectAllowed = 'move';
                                     }}
                                     onClick={() => handlePaletteClick(item)}
-                                    className="flex w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.06] active:translate-y-px"
+                                    className="flex w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-left transition hover:border-[#c9a961]/30 hover:bg-[#c9a961]/[0.06] active:translate-y-px"
                                 >
-                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300/60" />
-                                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-300">
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#c9a961]/60" />
+                                    <span className="min-w-0 flex-1 truncate font-sans text-[12.5px] text-neutral-300">
                                         {item.label}
                                     </span>
-                                    <span className="shrink-0 font-mono text-[9px] text-slate-600">
-                                        {item.type}
+                                    <span className="shrink-0 font-sans text-[12px] text-neutral-600">
+                                        {'type' in item ? item.type : ''}
                                     </span>
                                 </button>
                             ))}
                         </div>
                     </div>
 
-                    <p className="mt-6 border-t border-white/[0.06] pt-3 text-[10px] leading-relaxed text-slate-600">
-                        Every block above is quoted from the client brief. No block is marked as
-                        correct or hazardous.
+                    <p className="mt-6 border-t border-white/[0.06] pt-3 text-[12px] leading-relaxed text-neutral-600">
+                        Все блоки взяты из брифа клиента. Ни один не помечен как
+                        верный или опасный.
                     </p>
                 </aside>
 
@@ -700,9 +847,27 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                         event.dataTransfer.dropEffect = 'move';
                     }}
                 >
+                    <div
+                        className="absolute left-0 right-0 top-0 z-10 flex gap-2 overflow-x-auto border-b border-white/[0.08] bg-ink-950/95 px-3 py-2 sm:hidden"
+                        data-testid="mobile-palette"
+                    >
+                        <span className="shrink-0 self-center font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
+                            таблицы
+                        </span>
+                        {palette.entities.map((item) => (
+                            <button
+                                key={item.key}
+                                type="button"
+                                onClick={() => handlePaletteClick(item)}
+                                className="min-h-[36px] shrink-0 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 py-2 font-sans text-[12.5px] text-neutral-300 active:translate-y-px"
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
                     <NodeActionsProvider value={nodeActions}>
                         <ReactFlow
-                            nodes={nodes}
+                            nodes={flowNodes}
                             edges={edges}
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
@@ -710,9 +875,10 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                             onInit={setInstance}
                             nodeTypes={nodeTypes}
                             fitView
+                            fitViewOptions={{ padding: 0.2, minZoom: 0.85 }}
                             minZoom={0.25}
                             maxZoom={1.75}
-                            deleteKeyCode={['Backspace', 'Delete']}
+                            deleteKeyCode={['Backspace', 'Удалить']}
                             className="bg-transparent"
                         >
                             <Background
@@ -736,18 +902,18 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                     {nodes.length === 0 && (
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                             <div className="rounded-2xl border border-dashed border-white/[0.12] bg-ink-950/60 px-6 py-5 text-center backdrop-blur-sm">
-                                <p className="text-sm font-medium text-slate-300">
-                                    Drag an entity onto the canvas
+                                <p className="text-sm font-medium text-neutral-300">
+                                    Перетащите сущность на холст
                                 </p>
-                                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">
-                                    then wire the relations
+                                <p className="mt-1 font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600">
+                                    затем свяжите таблицы
                                 </p>
                             </div>
                         </div>
                     )}
 
-                    <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-white/[0.08] bg-ink-950/80 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 backdrop-blur">
-                        {nodes.length} tables · {edges.length} relations
+                    <div className="pointer-events-none absolute left-4 top-4 rounded-lg border border-white/[0.08] bg-ink-950/80 px-3 py-1.5 font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-500 backdrop-blur">
+                        {nodes.length} таблиц · {edges.length} связей
                     </div>
                 </div>
             </div>
@@ -757,15 +923,15 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                     <div
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Choose relationship type"
+                        aria-label="Выберите тип связи"
                         className="panel w-full max-w-sm p-6"
                     >
-                        <p className="mono-label">Relation</p>
+                        <p className="mono-label">Связь</p>
                         <h2 className="mt-2 text-lg font-semibold text-white">
-                            Choose the cardinality
+                            Выберите кардинальность
                         </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                            How do these two tables relate?
+                        <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+                            Как связаны эти две таблицы?
                         </p>
 
                         <div className="mt-5 space-y-2">
@@ -780,12 +946,12 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                                     key={relation}
                                     type="button"
                                     onClick={() => confirmRelation(relation)}
-                                    className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-cyan-300/40 hover:bg-cyan-300/[0.07]"
+                                    className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-[#c9a961]/40 hover:bg-[#c9a961]/[0.07]"
                                 >
-                                    <span className="flex h-8 w-11 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-300/10 font-mono text-[11px] font-semibold text-cyan-200">
+                                    <span className="flex h-8 w-11 shrink-0 items-center justify-center rounded-lg border border-[#c9a961]/25 bg-[#c9a961]/10 font-sans text-[12.5px] font-semibold text-[#e0cb96]">
                                         {relation}
                                     </span>
-                                    <span className="text-[11px] leading-relaxed text-slate-400">
+                                    <span className="text-[12.5px] leading-relaxed text-neutral-400">
                                         {copy}
                                     </span>
                                 </button>
@@ -797,7 +963,7 @@ function BuilderCanvas({ order }: { order: OrderPayload }) {
                             onClick={() => setPending(null)}
                             className="btn-ghost mt-4 w-full py-2 text-xs"
                         >
-                            Cancel
+                            Отмена
                         </button>
                     </div>
                 </div>

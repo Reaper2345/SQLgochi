@@ -82,7 +82,7 @@ class SandboxService
         $statement = $pdo->query($sql);
 
         if ($statement === false) {
-            throw new RuntimeException('The sandbox rejected the statement.');
+            throw new RuntimeException('Песочница отклонила запрос.');
         }
 
         $columns = [];
@@ -114,7 +114,13 @@ class SandboxService
 
     public function pdo(?string $schema = null): PDO
     {
-        $config = config('database.connections.mysql');
+        // Для песочниц можно выделить отдельного MySQL-пользователя с правами только на sandbox_user_*.
+        $config = config('database.connections.sandbox') ?? config('database.connections.mysql');
+        $appUser = (string) config('database.connections.mysql.username', '');
+
+        if (app()->environment('production') && (string) ($config['username'] ?? '') === $appUser) {
+            throw new RuntimeException('Sandbox DB must use a separate least-privilege MySQL user.');
+        }
 
         $dsn = sprintf(
             'mysql:host=%s;port=%s;charset=utf8mb4',

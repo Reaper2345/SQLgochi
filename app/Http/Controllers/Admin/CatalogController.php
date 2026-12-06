@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\PetSkin;
+use App\Models\PetSpecies;
+use App\Models\WheelPrize;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use App\Rules\SafeSvg;
+use App\Services\AdminLogService;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CatalogController extends Controller
+{
+    private const RARITIES = ['common', 'rare', 'epic', 'legendary'];
+
+    private const SLOTS = ['hat', 'glasses', 'collar', 'shirt'];
+
+    public function index(): Response
+    {
+        return Inertia::render('Admin/Catalog', [
+            'species' => PetSpecies::orderBy('sort_order')->get(),
+            'skins' => PetSkin::orderBy('type')->orderBy('name')->get(),
+            'prizes' => WheelPrize::orderBy('wheel_slug')->orderBy('id')->get(),
+            'rarities' => self::RARITIES,
+            'slots' => self::SLOTS,
+            'wheels' => ['main', 'skins'],
+        ]);
+    }
+
+    public function storeSpecies(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'slug' => ['required', 'string', 'max:64', 'alpha_dash', Rule::unique('pet_species', 'slug')],
+            'name' => ['required', 'string', 'max:128'],
+            'rarity' => ['required', Rule::in(self::RARITIES)],
+            'description' => ['nullable', 'string', 'max:255'],
+            'sprite_type' => ['required', 'string', 'max:32'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'is_active' => ['boolean'],
+        ]);
+
+        PetSpecies::create(array_merge($data, [
+            'description' => $data['description'] ?? '',
+            'sort_order' => $data['sort_order'] ?? 0,
+            'is_active' => $data['is_active'] ?? true,
+        ]));
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.species.created', 'Добавлен вид питомца.');
+
+        return back()->with('success', 'Питомец добавлен в каталог.');
+    }
+
+    public function updateSpecies(Request $request, PetSpecies $species): RedirectResponse
+    {
+        $data = $request->validate([
+            'slug' => ['required', 'string', 'max:64', 'alpha_dash', Rule::unique('pet_species', 'slug')->ignore($species->id)],
+            'name' => ['required', 'string', 'max:128'],
+            'rarity' => ['required', Rule::in(self::RARITIES)],
+            'description' => ['nullable', 'string', 'max:255'],
+            'sprite_type' => ['required', 'string', 'max:32'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $species->update(array_merge($data, ['description' => $data['description'] ?? '']));
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.species.updated', 'Изменён вид питомца.');
+
+        return back()->with('success', 'Питомец обновлён.');
+    }
+
+    public function destroySpecies(PetSpecies $species): RedirectResponse
+    {
+        $species->delete();
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.species.deleted', 'Удалён вид питомца.');
+
+        return back()->with('success', 'Питомец удалён из каталога.');
+    }
+
+    public function storeSkin(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:128'],
+            'type' => ['required', Rule::in(self::SLOTS)],
+            'rarity' => ['required', Rule::in(self::RARITIES)],
+            'svg_content' => ['nullable', 'string', 'max:20000', new SafeSvg()],
+        ]);
+
+        PetSkin::create([
+            'name' => $data['name'],
+            'type' => $data['type'],
+            'layer_type' => $data['type'],
+            'rarity' => $data['rarity'],
+            'image_path' => 'skins/custom-'.uniqid().'.svg',
+            'svg_content' => $data['svg_content'] ?? null,
+        ]);
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.skin.created', 'Создан скин.');
+
+        return back()->with('success', 'Скин создан.');
+    }
+
+    public function updateSkin(Request $request, PetSkin $skin): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:128'],
+            'type' => ['required', Rule::in(self::SLOTS)],
+            'rarity' => ['required', Rule::in(self::RARITIES)],
+            'svg_content' => ['nullable', 'string', 'max:20000'],
+        ]);
+
+        $skin->update([
+            'name' => $data['name'],
+            'type' => $data['type'],
+            'layer_type' => $data['type'],
+            'rarity' => $data['rarity'],
+            'svg_content' => $data['svg_content'] ?? null,
+        ]);
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.skin.updated', 'Изменён скин.');
+
+        return back()->with('success', 'Скин обновлён.');
+    }
+
+    public function destroySkin(PetSkin $skin): RedirectResponse
+    {
+        $skin->delete();
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.skin.deleted', 'Удалён скин.');
+
+        return back()->with('success', 'Скин удалён.');
+    }
+
+    public function storePrize(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'wheel_slug' => ['required', Rule::in(['main', 'skins'])],
+            'prize_type' => ['required', Rule::in(['pet', 'skin', 'currency', 'food'])],
+            'prize_id' => ['nullable', 'integer', 'min:1'],
+            'amount' => ['nullable', 'integer', 'min:0'],
+            'weight' => ['required', 'integer', 'min:0', 'max:1000'],
+        ]);
+
+        WheelPrize::create($data + ['is_active' => true]);
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.prize.created', 'Добавлен приз колеса.');
+
+        return back()->with('success', 'Приз добавлен.');
+    }
+
+    public function updatePrize(Request $request, WheelPrize $prize): RedirectResponse
+    {
+        $data = $request->validate([
+            'weight' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $prize->update($data);
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.prize.updated', 'Изменён приз колеса.');
+
+        return back()->with('success', 'Приз обновлён.');
+    }
+
+    public function destroyPrize(WheelPrize $prize): RedirectResponse
+    {
+        $prize->delete();
+
+        app(AdminLogService::class)->record(auth()->user(), 'catalog.prize.deleted', 'Удалён приз колеса.');
+
+        return back()->with('success', 'Приз удалён.');
+    }
+}

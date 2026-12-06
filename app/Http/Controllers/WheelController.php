@@ -40,9 +40,13 @@ class WheelController extends Controller
                     'color' => $segment['color'] ?? '#123044',
                 ])
                 ->values(),
-            'cost' => $this->wheel->cost(),
+            'cost' => $this->wheel->costFor($user),
             'balance' => (float) $user->balance,
             'history' => $history,
+            'pity' => [
+                'remaining' => max(0, (int) config('economy.wheel_pity.main', 12) - (int) $user->wheel_pity),
+                'threshold' => (int) config('economy.wheel_pity.main', 12),
+            ],
         ]);
     }
 

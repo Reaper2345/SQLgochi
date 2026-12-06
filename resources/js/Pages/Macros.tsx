@@ -41,25 +41,24 @@ export default function Macros({ macros, actions }: MacrosProps) {
 
     return (
         <GameLayout
-            title="Macros"
-            eyebrow="Automation"
-            subtitle="Saved pet routines. One click runs the action — no SQL required, no skill check."
+            title="Макросы"
+            eyebrow="Автоматизация"
+            subtitle="Сохранённые routines питомца: один клик запускает действие — без SQL и без skill check."
             actions={
-                <span className="rounded-full border border-cyan-300/20 bg-cyan-300/[0.07] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-cyan-200">
-                    {macros.length} saved
+                <span className="rounded-full border border-[#c9a961]/20 bg-[#c9a961]/[0.07] px-3 py-1.5 font-sans text-[12px] uppercase tracking-[0.16em] text-[#e0cb96]">
+                    {macros.length} сохранено
                 </span>
             }
         >
-            <Head title="Macros" />
+            <Head title="Макросы" />
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
                 <section className="space-y-4">
                     {macros.length === 0 && (
                         <div className="panel px-6 py-16 text-center">
-                            <h2 className="text-lg font-semibold text-white">No macros yet.</h2>
-                            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-                                Save a routine and run it with one click — handy when the pet is
-                                hungry and you are deep in a query.
+                            <h2 className="text-lg font-semibold text-white">Макросов пока нет.</h2>
+                            <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
+                                Сохраните рутину и запускайте её одним кликом — удобно, когда питомец голоден, а вы в запросе.
                             </p>
                         </div>
                     )}
@@ -71,7 +70,7 @@ export default function Macros({ macros, actions }: MacrosProps) {
                         >
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-cyan-300/20 bg-cyan-300/[0.06] text-cyan-200">
+                                    <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#c9a961]/20 bg-[#c9a961]/[0.06] text-[#e0cb96]">
                                         <svg
                                             viewBox="0 0 24 24"
                                             fill="none"
@@ -90,7 +89,7 @@ export default function Macros({ macros, actions }: MacrosProps) {
                                         {macro.name}
                                     </p>
                                 </div>
-                                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
+                                <p className="mt-1 font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-500">
                                     {macro.action_label} · {macro.action}
                                 </p>
                             </div>
@@ -101,14 +100,14 @@ export default function Macros({ macros, actions }: MacrosProps) {
                                     onClick={() => runMacro(macro)}
                                     className="btn-primary px-3.5 py-2 text-xs"
                                 >
-                                    Run
+                                    Запустить
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => deleteMacro(macro)}
-                                    className="btn-quiet rounded-lg px-3 py-2 text-xs text-slate-500 hover:text-rose-300"
+                                    className="btn-quiet rounded-lg px-3 py-2 text-xs text-neutral-500 hover:text-[#c98f87]"
                                 >
-                                    Delete
+                                    Удалить
                                 </button>
                             </div>
                         </article>
@@ -116,11 +115,11 @@ export default function Macros({ macros, actions }: MacrosProps) {
                 </section>
 
                 <section className="panel h-fit p-5 sm:p-6">
-                    <p className="mono-label">New macro</p>
+                    <p className="mono-label">Новый макрос</p>
                     <form onSubmit={submit} className="mt-4 space-y-4">
                         <div>
                             <label htmlFor="macro-name" className="field-label">
-                                Name
+                                Название
                             </label>
                             <input
                                 id="macro-name"
@@ -136,7 +135,7 @@ export default function Macros({ macros, actions }: MacrosProps) {
 
                         <div>
                             <label htmlFor="macro-action" className="field-label">
-                                Action
+                                Действие
                             </label>
                             <select
                                 id="macro-action"
@@ -158,13 +157,12 @@ export default function Macros({ macros, actions }: MacrosProps) {
                             disabled={processing}
                             className="btn-primary w-full py-2.5 text-xs"
                         >
-                            {processing ? 'Saving…' : 'Save macro'}
+                            {processing ? 'Сохраняем…' : 'Сохранить макрос'}
                         </button>
                     </form>
 
-                    <p className="mt-4 border-t border-white/[0.06] pt-3 text-[10px] leading-relaxed text-slate-600">
-                        Macros run the action at a fixed «good» result. For a perfect feed, feed
-                        the pet manually and hit the green zone.
+                    <p className="mt-4 border-t border-white/[0.06] pt-3 text-[12px] leading-relaxed text-neutral-600">
+                        Макрос выполняет действие с фиксированным результатом «хорошо». Идеальное кормление — только вручную: попадите в зелёную зону.
                     </p>
                 </section>
             </div>

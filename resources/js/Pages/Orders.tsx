@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import GameLayout from '../Layouts/GameLayout';
 import { formatYuan } from '../lib/utils';
 
@@ -13,56 +14,154 @@ export interface OrderSummary {
     tables_count: number;
     traps_count: number;
     has_schema: boolean;
+    is_mine?: boolean;
     sandbox_ready: boolean;
+    is_daily?: boolean;
+}
+
+interface PaginatedOrders {
+    data: OrderSummary[];
+    links: Array<{ url: string | null; label: string; active: boolean }>;
+    total: number;
+    current_page: number;
+    last_page: number;
 }
 
 interface OrdersProps {
-    orders: OrderSummary[];
+    orders: PaginatedOrders;
+    filters: { q: string; difficulty: 'all' | 'easy' | 'hard'; status: 'all' | OrderSummary['status'] };
+    daily: { id: number; title: string; reward: number; bonus_percent: number; bonus: number } | null;
 }
 
 const statusStyles: Record<OrderSummary['status'], string> = {
-    pending: 'border-slate-400/20 bg-slate-400/[0.07] text-slate-300',
-    in_progress: 'border-cyan-300/25 bg-cyan-300/[0.08] text-cyan-200',
-    ready_for_queries: 'border-violet-300/25 bg-violet-300/[0.08] text-violet-200',
-    completed: 'border-emerald-300/25 bg-emerald-300/[0.08] text-emerald-200',
-    failed: 'border-rose-300/25 bg-rose-300/[0.08] text-rose-200',
+    pending: 'border-neutral-400/20 bg-neutral-400/[0.07] text-neutral-300',
+    in_progress: 'border-[#c9a961]/25 bg-[#c9a961]/[0.08] text-[#e0cb96]',
+    ready_for_queries: 'border-[#b8a9c9]/25 bg-[#b8a9c9]/[0.08] text-[#cfc3dd]',
+    completed: 'border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] text-[#b3c4a6]',
+    failed: 'border-[#c98f87]/25 bg-[#c98f87]/[0.08] text-rose-200',
+};
+
+const STATUS_LABELS: Record<OrderSummary['status'], string> = {
+    pending: 'ожидает',
+    in_progress: 'в работе',
+    ready_for_queries: 'готов к запросам',
+    completed: 'выполнен',
+    failed: 'провален',
+};
+
+const DIFFICULTY_LABELS: Record<OrderSummary['difficulty'], string> = {
+    easy: 'легко',
+    hard: 'сложно',
 };
 
 const difficultyStyles: Record<OrderSummary['difficulty'], string> = {
-    easy: 'border-emerald-300/25 bg-emerald-300/[0.08] text-emerald-200',
-    hard: 'border-amber-300/25 bg-amber-300/[0.08] text-amber-200',
+    easy: 'border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] text-[#b3c4a6]',
+    hard: 'border-[#c9a961]/25 bg-[#c9a961]/[0.08] text-[#e0cb96]',
 };
 
-export default function Orders({ orders }: OrdersProps) {
+export default function Orders({ orders, filters, daily }: OrdersProps) {
+    const [search, setSearch] = useState(filters.q ?? '');
+
+    const applyFilters = (next: Partial<typeof filters>) => {
+        const params: Record<string, string> = {};
+        const merged = { ...filters, ...next };
+
+        if (merged.q.trim() !== '') params.q = merged.q.trim();
+        if (merged.difficulty !== 'all') params.difficulty = merged.difficulty;
+        if (merged.status !== 'all') params.status = merged.status;
+
+        router.get('/orders', params, { preserveState: true, preserveScroll: true, replace: true });
+    };
+
+    const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        applyFilters({ q: search });
+    };
+
     return (
         <GameLayout
-            title="Orders"
-            eyebrow="Contract board"
-            subtitle="Study the client blueprint, build the entity diagram and ship a schema that survives every trap."
+            title="Заказы"
+            eyebrow="Доска заказов"
+            subtitle="Изучите бриф клиента, постройте ER-диаграмму и сдайте схему, которая выдержит все ловушки."
             actions={
-                <span className="rounded-full border border-cyan-300/20 bg-cyan-300/[0.07] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-cyan-200">
-                    {orders.length} open contract{orders.length === 1 ? '' : 's'}
+                <span className="rounded-full border border-[#c9a961]/20 bg-[#c9a961]/[0.07] px-3 py-1.5 font-sans text-[12px] uppercase tracking-[0.16em] text-[#e0cb96]">
+                    {orders.total} заказов
                 </span>
             }
         >
-            <Head title="Orders" />
+            <Head title="Заказы" />
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
                 <section className="space-y-4">
-                    {orders.length === 0 && (
+                    <form onSubmit={submitSearch} className="flex flex-wrap items-center gap-2">
+                        <input
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Поиск по названию или брифу"
+                            aria-label="Поиск заказов"
+                            className="field-input min-h-[40px] max-w-sm py-2 text-xs"
+                        />
+                        <button type="submit" className="btn-ghost min-h-[40px] px-4 py-2 text-xs">
+                            Найти
+                        </button>
+                        <select
+                            value={filters.difficulty}
+                            onChange={(event) => applyFilters({ difficulty: event.target.value as typeof filters.difficulty })}
+                            className="field-input min-h-[40px] w-auto py-2 text-xs"
+                            aria-label="Фильтр по сложности"
+                        >
+                            <option value="all">Любая сложность</option>
+                            <option value="easy">Лёгкие</option>
+                            <option value="hard">Сложные</option>
+                        </select>
+                        <select
+                            value={filters.status}
+                            onChange={(event) => applyFilters({ status: event.target.value as typeof filters.status })}
+                            className="field-input min-h-[40px] w-auto py-2 text-xs"
+                            aria-label="Фильтр по статусу"
+                        >
+                            <option value="all">Любой статус</option>
+                            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
+                        <span className="font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-600">
+                            найдено: {orders.total}
+                        </span>
+                        {(filters.q !== '' || filters.difficulty !== 'all' || filters.status !== 'all') && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearch('');
+                                    router.get('/orders', {}, { preserveState: true, preserveScroll: true, replace: true });
+                                }}
+                                className="rounded px-2 py-1.5 font-sans text-[12px] uppercase tracking-[0.1em] text-neutral-500 hover:text-neutral-300"
+                            >
+                                сбросить
+                            </button>
+                        )}
+                    </form>
+
+                    {orders.data.length === 0 && (
                         <div className="panel px-6 py-16 text-center">
-                            <h2 className="text-lg font-semibold text-white">No contracts yet.</h2>
-                            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-                                The exchange has not published any blueprints. Check back soon.
+                            <h2 className="text-lg font-semibold text-white">
+                                {filters.q !== '' || filters.difficulty !== 'all' || filters.status !== 'all'
+                                    ? 'Ничего не нашлось'
+                                    : 'Заказов пока нет.'}
+                            </h2>
+                            <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
+                                {filters.q !== '' || filters.difficulty !== 'all' || filters.status !== 'all'
+                                    ? 'Попробуйте изменить запрос или сбросить фильтры.'
+                                    : 'Биржа ещё не опубликовала брифы. Загляните позже.'}
                             </p>
                         </div>
                     )}
 
-                    {orders.map((order) => (
+                    {orders.data.map((order) => (
                         <article key={order.id} className="panel overflow-hidden">
                             <div className="panel-header">
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-300/20 bg-cyan-300/[0.06] text-cyan-200">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#c9a961]/20 bg-[#c9a961]/[0.06] text-[#e0cb96]">
                                         <svg
                                             viewBox="0 0 24 24"
                                             fill="none"
@@ -82,59 +181,72 @@ export default function Orders({ orders }: OrdersProps) {
                                         <h2 className="truncate text-sm font-semibold text-white">
                                             {order.title}
                                         </h2>
-                                        <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
-                                            {order.owner ?? 'unassigned'} · {order.tables_count} target
-                                            tables · {order.traps_count} hazards
+                                        <p className="mt-0.5 truncate font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-500">
+                                            {order.owner ?? 'не назначен'} · таблиц: {order.tables_count} ·
+                                            ловушек: {order.traps_count}
                                         </p>
                                     </div>
                                 </div>
                                 <span
-                                    className={`shrink-0 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${statusStyles[order.status]}`}
+                                    className={`shrink-0 rounded-full border px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] ${statusStyles[order.status]}`}
                                 >
-                                    {order.status.replace(/_/g, ' ')}
+                                    {STATUS_LABELS[order.status]}
                                 </span>
                             </div>
 
                             <div className="px-5 py-5 sm:px-6">
-                                <p className="text-xs leading-relaxed text-slate-400">
+                                <p className="text-xs leading-relaxed text-neutral-400">
                                     {order.description}
                                 </p>
 
                                 <div className="mt-5 flex flex-wrap items-center gap-2">
-                                    <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-400">
+                                    <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-400">
                                         {formatYuan(order.reward)}
                                     </span>
+                                    {order.is_daily && daily && (
+                                        <span className="rounded-md border border-[#c9a961]/40 bg-[#c9a961]/[0.08] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-[#e0cb96]">
+                                            {`заказ дня +${daily.bonus_percent}%`}
+                                        </span>
+                                    )}
                                     <span
-                                        className={`rounded-md border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] ${difficultyStyles[order.difficulty]}`}
+                                        className={`rounded-md border px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] ${difficultyStyles[order.difficulty]}`}
                                     >
-                                        {order.difficulty}
+                                        {DIFFICULTY_LABELS[order.difficulty]}
                                     </span>
                                     {order.has_schema && (
-                                        <span className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-cyan-200">
-                                            draft saved
+                                        <span className="rounded-md border border-[#c9a961]/20 bg-[#c9a961]/[0.06] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-[#e0cb96]">
+                                            черновик сохранён
                                         </span>
                                     )}
                                 </div>
                             </div>
 
                             <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-4 sm:px-6">
-                                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600">
-                                    ER workspace
+                                <span className="font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-600">
+                                    ER-конструктор
                                 </span>
                                 <div className="flex items-center gap-2">
-                                    {order.sandbox_ready ? (
+                                    {order.status === 'completed' ? (
+                                        <span className="rounded-md border border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.12em] text-[#b3c4a6]">
+                                            заказ сдан
+                                        </span>
+                                    ) : !order.is_mine && order.owner ? (
+                                        <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
+                                            выполняет {order.owner}
+                                        </span>
+                                    ) : order.sandbox_ready ? (
                                         <>
                                             <Link
                                                 href={`/orders/${order.id}/build`}
                                                 className="btn-ghost px-3 py-2 text-xs"
                                             >
-                                                Edit schema
+                                                Изменить схему
                                             </Link>
                                             <Link
                                                 href={`/orders/${order.id}/terminal`}
                                                 className="btn-primary px-4 py-2 text-xs"
                                             >
-                                                Open terminal
+                                                Открыть терминал
                                             </Link>
                                         </>
                                     ) : (
@@ -142,31 +254,59 @@ export default function Orders({ orders }: OrdersProps) {
                                             href={`/orders/${order.id}/build`}
                                             className="btn-primary px-4 py-2 text-xs"
                                         >
-                                            Build schema
+                                            Построить схему
                                         </Link>
                                     )}
                                 </div>
                             </div>
                         </article>
                     ))}
+
+                    {orders.last_page > 1 && (
+                        <nav className="flex flex-wrap gap-2 pt-2" aria-label="Страницы заказов">
+                            {orders.links.map((link, index) =>
+                                link.url === null ? (
+                                    <span
+                                        key={index}
+                                        className="rounded-md border border-white/[0.06] px-2.5 py-1.5 text-[12.5px] text-neutral-600"
+                                    >
+                                        {link.label.replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </span>
+                                ) : (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        onClick={() => router.get(link.url as string, {}, { preserveState: true, preserveScroll: true })}
+                                        className={`rounded-md border px-2.5 py-1.5 text-[12.5px] ${
+                                            link.active
+                                                ? 'border-[#c9a961]/40 bg-[#c9a961]/10 text-[#e0cb96]'
+                                                : 'border-white/[0.08] text-neutral-400 hover:text-white'
+                                        }`}
+                                    >
+                                        {link.label.replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </button>
+                                ),
+                            )}
+                        </nav>
+                    )}
                 </section>
 
                 <div className="space-y-5">
                     <section className="panel p-5 sm:p-6">
-                        <p className="mono-label">How a contract pays</p>
+                        <p className="mono-label">Как оплачивается заказ</p>
                         <ul className="mt-4 space-y-4">
                             {[
-                                ['Read the brief', 'The client lists the entities and columns the database must hold.'],
-                                ['Draft the diagram', 'Drag tables onto the canvas and wire the relations between them.'],
-                                ['Ship the schema', 'Saved drafts wait for the automated review before payout.'],
+                                ['Изучите бриф', 'Клиент перечисляет сущности и колонки, которые должна содержать база.'],
+                                ['Соберите диаграмму', 'Перетащите таблицы на холст и соедините их связями.'],
+                                ['Сдайте схему', 'Сохранённые черновики проходят автопроверку перед оплатой.'],
                             ].map(([title, copy], index) => (
                                 <li key={title} className="flex gap-3">
-                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.025] font-mono text-[9px] text-cyan-200/70">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.025] font-sans text-[12px] text-[#e0cb96]/70">
                                         {String(index + 1).padStart(2, '0')}
                                     </span>
                                     <div>
                                         <p className="text-xs font-medium text-slate-200">{title}</p>
-                                        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                                        <p className="mt-1 text-[12.5px] leading-relaxed text-neutral-500">
                                             {copy}
                                         </p>
                                     </div>
@@ -176,17 +316,17 @@ export default function Orders({ orders }: OrdersProps) {
                     </section>
 
                     <section className="panel p-5 sm:p-6">
-                        <p className="mono-label">Exchange rule</p>
-                        <p className="mt-3 text-xs leading-relaxed text-slate-400">
-                            A contract is only paid when the deployed schema resolves every target
-                            relation without triggering a hazard that was hiding in the blueprint.
+                        <p className="mono-label">Правило биржи</p>
+                        <p className="mt-3 text-xs leading-relaxed text-neutral-400">
+                            Заказ оплачивается только тогда, когда развёрнутая схема покрывает все целевые
+                            связи и не задевает ловушку, спрятанную в брифе.
                         </p>
-                        <div className="mt-4 rounded-xl border border-white/[0.06] bg-ink-950/50 p-3 font-mono text-[10px] leading-relaxed text-slate-500">
-                            <span className="text-cyan-300/60">SELECT</span> reward{' '}
-                            <span className="text-cyan-300/60">FROM</span> orders
+                        <div className="mt-4 rounded-xl border border-white/[0.06] bg-ink-950/50 p-3 font-sans text-[12px] leading-relaxed text-neutral-500">
+                            <span className="text-[#c9a961]/60">SELECT</span> reward{' '}
+                            <span className="text-[#c9a961]/60">FROM</span> orders
                             <br />
-                            <span className="text-cyan-300/60">WHERE</span> status ={' '}
-                            <span className="text-emerald-300/70">&apos;completed&apos;</span>;
+                            <span className="text-[#c9a961]/60">WHERE</span> status ={' '}
+                            <span className="text-[#9caf8e]/70">&apos;completed&apos;</span>;
                         </div>
                     </section>
                 </div>

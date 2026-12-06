@@ -73,52 +73,62 @@ class ShopService
      */
     public function consume(User $user, Inventory $inventory, ?Pet $pet): array
     {
-        if ($inventory->user_id !== $user->id) {
-            throw new RuntimeException('Это не ваш предмет.');
-        }
+        return DB::transaction(function () use ($user, $inventory, $pet): array {
+            $locked = Inventory::query()->lockForUpdate()->find($inventory->id);
 
-        if ($inventory->quantity < 1) {
-            throw new RuntimeException('Предмет закончился.');
-        }
+            if ($locked === null || $locked->user_id !== $user->id) {
+                throw new RuntimeException('Это не ваш предмет.');
+            }
 
-        $item = $this->item((string) $inventory->item_type);
+            if ($locked->quantity < 1) {
+                throw new RuntimeException('Предмет закончился.');
+            }
 
-        if ($item === null) {
-            throw new RuntimeException('Неизвестный предмет.');
-        }
+            $item = $this->item((string) $locked->item_type);
 
-        if ($pet === null) {
-            throw new RuntimeException('Сначала активируйте питомца.');
-        }
+            if ($item === null) {
+                throw new RuntimeException('Неизвестный предмет.');
+            }
 
-        $hunger = (int) ($item['effect']['hunger'] ?? 0);
-        $happiness = (int) ($item['effect']['happiness'] ?? 0);
+            if ($pet === null) {
+                throw new RuntimeException('Сначала активируйте питомца.');
+            }
 
-        $pet->hunger = max(0, min(100, $pet->hunger + $hunger));
-        $pet->happiness = max(0, min(100, $pet->happiness + $happiness));
-        $pet->save();
+            $lockedPet = Pet::query()->lockForUpdate()->find($pet->id);
 
-        $inventory->quantity = max(0, $inventory->quantity - 1);
+            if ($lockedPet === null || $lockedPet->user_id !== $user->id) {
+                throw new RuntimeException('Сначала активируйте питомца.');
+            }
 
-        if ($inventory->quantity === 0) {
-            $inventory->delete();
-        } else {
-            $inventory->save();
-        }
+            $hunger = (int) ($item['effect']['hunger'] ?? 0);
+            $happiness = (int) ($item['effect']['happiness'] ?? 0);
 
-        $parts = [];
+            $lockedPet->hunger = max(0, min(100, $lockedPet->hunger + $hunger));
+            $lockedPet->happiness = max(0, min(100, $lockedPet->happiness + $happiness));
+            $lockedPet->save();
 
-        if ($hunger > 0) {
-            $parts[] = "голод +{$hunger}";
-        }
+            $locked->quantity = max(0, $locked->quantity - 1);
 
-        if ($happiness > 0) {
-            $parts[] = "настроение +{$happiness}";
-        }
+            if ($locked->quantity === 0) {
+                $locked->delete();
+            } else {
+                $locked->save();
+            }
 
-        return [
-            'message' => "{$item['name']}: ".implode(', ', $parts).'.',
-            'quantity' => (int) $inventory->quantity,
-        ];
+            $parts = [];
+
+            if ($hunger > 0) {
+                $parts[] = "голод +{$hunger}";
+            }
+
+            if ($happiness > 0) {
+                $parts[] = "настроение +{$happiness}";
+            }
+
+            return [
+                'message' => "{$item['name']}: ".implode(', ', $parts).'.',
+                'quantity' => (int) $locked->quantity,
+            ];
+        });
     }
 }

@@ -33,6 +33,19 @@ class SqlGuardService
         'PROCEDURE',
         'TRIGGER',
         'EVENT',
+        'SLEEP',
+        'BENCHMARK',
+        'GET_LOCK',
+        'RELEASE_LOCK',
+        'MASTER_POS_WAIT',
+    ];
+
+    private const BLOCKED_SCHEMAS = [
+        'mysql',
+        'information_schema',
+        'performance_schema',
+        'sys',
+        'sqlgochi',
     ];
 
     /**
@@ -74,6 +87,24 @@ class SqlGuardService
             if (preg_match('/\b'.$keyword.'\b/i', $body) === 1) {
                 return self::BLOCKED_MESSAGE;
             }
+        }
+
+        // Нельзя читать соседние схемы (app DB, mysql.*) и чужие песочницы.
+        $schemas = self::BLOCKED_SCHEMAS;
+        $appDatabase = (string) config('database.connections.mysql.database', '');
+
+        if ($appDatabase !== '') {
+            $schemas[] = $appDatabase;
+        }
+
+        foreach (array_unique($schemas) as $schema) {
+            if (preg_match('/(`|\b)'.preg_quote($schema, '/').'`?\s*\./i', $body) === 1) {
+                return self::BLOCKED_MESSAGE;
+            }
+        }
+
+        if (preg_match('/\bsandbox_user_\d+_\d+\b/i', $body) === 1) {
+            return self::BLOCKED_MESSAGE;
         }
 
         return null;

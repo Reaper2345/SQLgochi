@@ -1,99 +1,161 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import AuthLayout from '../../Layouts/AuthLayout';
 
 interface VerifyEmailProps {
     status?: string | null;
+    email?: string | null;
+    localCode?: string | null;
+    resendIn?: number;
 }
 
-export default function VerifyEmail({ status }: VerifyEmailProps) {
-    const { post, processing } = useForm({});
+export default function VerifyEmail({ status, email, localCode, resendIn = 0 }: VerifyEmailProps) {
+    const { data, setData, post, processing, errors, reset } = useForm({ code: '' });
+    const [cooldown, setCooldown] = useState(resendIn);
+    const [resending, setResending] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
 
-    const resend = (event: FormEvent<HTMLFormElement>) => {
+    useEffect(() => {
+        if (cooldown <= 0) {
+            return;
+        }
+
+        const timer = window.setInterval(() => {
+            setCooldown((current) => (current > 0 ? current - 1 : 0));
+        }, 1000);
+
+        return () => window.clearInterval(timer);
+    }, [cooldown]);
+
+    useEffect(() => {
+        inputRef.current?.focus();
+    }, []);
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        post('/email/verification-notification');
+        post('/email/verify-code', {
+            preserveScroll: true,
+            onError: () => inputRef.current?.focus(),
+        });
+    };
+
+    const resend = () => {
+        if (cooldown > 0 || resending) {
+            return;
+        }
+
+        setResending(true);
+        router.post('/email/resend-code', {}, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCooldown(60);
+                reset('code');
+            },
+            onFinish: () => setResending(false),
+        });
     };
 
     return (
         <AuthLayout
-            eyebrow="Identity check"
-            title="Verify your blueprint."
-            subtitle="One last signature before the exchange opens. We sent a signed verification link to your email address."
+            eyebrow="Подтверждение почты"
+            title="Введите код доступа."
+            subtitle={
+                email
+                    ? `Мы отправили шестизначный код на ${email}. Введите его, чтобы открыть биржу.`
+                    : 'Мы отправили шестизначный код на вашу почту. Введите его, чтобы открыть биржу.'
+            }
         >
-            <Head title="Verify email" />
+            <Head title="Подтверждение почты" />
 
-            {status === 'verification-link-sent' && (
-                <div className="mb-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-3 text-sm text-emerald-100">
-                    A fresh verification link has been sent to your email address.
+            {localCode && (
+                <div
+                    className="mb-5 rounded-xl border border-signal/40 bg-signal/[0.10] px-4 py-3"
+                    data-testid="local-code"
+                >
+                    <p className="text-[12px] uppercase tracking-[0.18em] text-signal-soft">
+                        Локальная разработка · код из письма
+                    </p>
+                    <p className="mt-1.5 font-display text-2xl tracking-[0.4em] text-signal">
+                        {localCode}
+                    </p>
                 </div>
             )}
 
-            <div className="rounded-2xl border border-white/[0.08] bg-ink-900/60 p-5">
-                <div className="flex items-start gap-4">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/[0.07] text-cyan-200">
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.7"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="h-5 w-5"
-                            aria-hidden="true"
-                        >
-                            <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                            <path d="m4 7 8 6 8-6" />
-                        </svg>
-                    </span>
-                    <div>
-                        <p className="text-sm font-medium text-white">
-                            Check your inbox
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                            The link is time-limited and can only be used once. If it did
-                            not arrive, request a new one below.
-                        </p>
-                    </div>
+            {status === 'verification-link-sent' && (
+                <div className="mb-5 rounded-xl border border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] px-4 py-3 text-sm text-[#b3c4a6]">
+                    Новый код отправлен на вашу почту.
+                </div>
+            )}
+
+            {errors.code && (
+                <div className="mb-5 rounded-xl border border-[#b57d76]/35 bg-[#b57d76]/[0.10] px-4 py-3 text-sm text-[#c98f87]">
+                    {errors.code}
+                </div>
+            )}
+
+            <form onSubmit={submit} className="space-y-5">
+                <div>
+                    <label htmlFor="code" className="field-label">
+                        Шестизначный код
+                    </label>
+                    <input
+                        id="code"
+                        ref={inputRef}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={data.code}
+                        onChange={(event) =>
+                            setData('code', event.target.value.replace(/\D/g, '').slice(0, 6))
+                        }
+                        className={`field-input text-center font-display text-2xl tracking-[0.5em] ${
+                            errors.code ? 'border-[#b57d76]/60' : ''
+                        }`}
+                        placeholder="••••••"
+                        aria-invalid={Boolean(errors.code)}
+                    />
+                    <p className="mt-2 text-[12.5px] text-barber-muted">
+                        Код действует до запроса нового. Если письма нет — проверьте «Спам».
+                    </p>
                 </div>
 
-                <div className="mt-5 rounded-xl border border-white/[0.06] bg-ink-950/50 p-3 font-mono text-[10px] leading-relaxed text-slate-500">
-                    local_mail // MAIL_MAILER=log — the verification URL is written to{' '}
-                    <span className="text-slate-400">storage/logs/laravel.log</span>
-                </div>
-            </div>
-
-            <form onSubmit={resend} className="mt-5">
                 <button
                     type="submit"
-                    disabled={processing}
+                    disabled={processing || data.code.length !== 6}
                     className="btn-primary w-full py-3"
                 >
-                    {processing ? 'Sending…' : 'Resend verification email'}
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-4 w-4"
-                        aria-hidden="true"
-                    >
-                        <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v5h-5" />
-                    </svg>
+                    {processing ? 'Проверяем…' : 'Подтвердить'}
                 </button>
             </form>
 
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-600">
-                    Signed session
+            <div className="mt-5 flex flex-col items-center gap-2">
+                <button
+                    type="button"
+                    onClick={resend}
+                    disabled={cooldown > 0 || resending}
+                    className="btn-ghost w-full py-2.5 text-xs"
+                    data-testid="resend-code"
+                >
+                    {cooldown > 0
+                        ? `Отправить код заново через ${cooldown} с`
+                        : resending
+                          ? 'Отправляем…'
+                          : 'Отправить код заново'}
+                </button>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between gap-4 border-t border-barber-line pt-5">
+                <span className="text-[12px] uppercase tracking-[0.18em] text-neutral-600">
+                    Сессия подписана
                 </span>
                 <button
                     type="button"
                     onClick={() => router.post('/logout')}
-                    className="text-xs font-medium text-slate-400 transition hover:text-white"
+                    className="text-xs font-medium text-barber-muted transition hover:text-barber-text"
                 >
-                    Log out / use another account
+                    Выйти / другой аккаунт
                 </button>
             </div>
         </AuthLayout>

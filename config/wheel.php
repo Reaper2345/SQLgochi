@@ -9,10 +9,18 @@
 | are weight / sum(weights). Order matters: it is also the drawing order
 | around the wheel, so the frontend uses the index to aim the spin.
 |
+| Pets are a single generic segment: the actual species is drawn from
+| `pet_species` weighted by rarity (config/rarity.php → drop_weights).
+| Skins are no longer part of this wheel — they live on /wheel/skins and are
+| driven by the `wheel_prizes` table (wheel_slug = "skins").
+|
 */
 
 return [
-    'cost' => 100,
+    'cost' => (int) env('WHEEL_COST', 200),
+
+    // Dedicated skin wheel (/wheel/skins).
+    'skins_cost' => (int) env('SKINS_WHEEL_COST', 900),
 
     'segments' => [
         [
@@ -20,35 +28,26 @@ return [
             'label' => '50 ¥',
             'type' => 'coins',
             'rarity' => 'common',
-            'weight' => 24,
+            'weight' => 35,
             'amount' => 50,
             'color' => '#123044',
         ],
         [
             'key' => 'dry_food_x2',
-            'label' => 'Dry food ×2',
+            'label' => 'Сухой корм ×2',
             'type' => 'item',
             'rarity' => 'common',
-            'weight' => 20,
+            'weight' => 29,
             'item' => 'dry_food',
             'quantity' => 2,
             'color' => '#0d1d2e',
         ],
         [
-            'key' => 'skin_party_hat',
-            'label' => 'Party Hat',
-            'type' => 'skin',
-            'rarity' => 'common',
-            'weight' => 16,
-            'skin' => 'party_hat',
-            'color' => '#123044',
-        ],
-        [
             'key' => 'premium_food',
-            'label' => 'Premium food',
+            'label' => 'Премиум-корм',
             'type' => 'item',
             'rarity' => 'rare',
-            'weight' => 14,
+            'weight' => 20,
             'item' => 'premium_food',
             'quantity' => 1,
             'color' => '#0d1d2e',
@@ -58,36 +57,18 @@ return [
             'label' => '250 ¥',
             'type' => 'coins',
             'rarity' => 'rare',
-            'weight' => 10,
+            'weight' => 12,
             'amount' => 250,
             'color' => '#123044',
         ],
+        // One generic pet segment; the species itself is random.
         [
-            'key' => 'skin_round_glasses',
-            'label' => 'Round Glasses',
-            'type' => 'skin',
-            'rarity' => 'rare',
-            'weight' => 8,
-            'skin' => 'round_glasses',
-            'color' => '#164e63',
-        ],
-        [
-            'key' => 'pet_hamster',
-            'label' => 'Hamster',
+            'key' => 'pet_random',
+            'label' => 'Питомец',
             'type' => 'pet',
             'rarity' => 'rare',
-            'weight' => 5,
-            'pet' => 'hamster',
+            'weight' => 4,
             'color' => '#3f2d1a',
-        ],
-        [
-            'key' => 'pet_matted_cat',
-            'label' => 'Matted Cat',
-            'type' => 'pet',
-            'rarity' => 'epic',
-            'weight' => 3,
-            'pet' => 'matted_cat',
-            'color' => '#2b1b3d',
         ],
     ],
 ];

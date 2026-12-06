@@ -9,13 +9,15 @@ class PetSkinSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (config('skins', []) as $key => $skin) {
+        foreach (config('skins', []) as $skin) {
             PetSkin::updateOrCreate(
-                ['name' => $skin['name']],
+                ['image_path' => $skin['image_path']],
                 [
+                    'name' => $skin['name'],
                     'type' => $skin['type'],
+                    'layer_type' => $skin['layer_type'],
                     'rarity' => $skin['rarity'],
-                    'image_path' => $skin['image_path'],
+                    'svg_content' => $skin['svg'],
                 ],
             );
         }

@@ -2,11 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\PetSkin;
+use App\Models\PetSpecies;
 use App\Models\User;
 use App\Models\WheelSpin;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 /**
  * The Wheel of Fortune: costs Yuan, awards one weighted prize.
@@ -27,6 +26,13 @@ class WheelService
     public function segments(): array
     {
         return config('wheel.segments', []);
+    }
+
+    public function costFor(User $user): int
+    {
+        $discount = app(SkillService::class)->effect($user, 'wheel_discount');
+
+        return max(10, (int) floor($this->cost() * (1 - $discount)));
     }
 
     public function cost(): int
@@ -67,7 +73,7 @@ class WheelService
      */
     public function spin(User $user): array
     {
-        $cost = $this->cost();
+        $cost = $this->costFor($user);
 
         return DB::transaction(function () use ($user, $cost): array {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
@@ -79,6 +85,22 @@ class WheelService
             $locked->decrement('balance', $cost);
 
             ['index' => $index, 'segment' => $segment] = $this->roll();
+
+            // Pity: после N прокруток без питомца выдаём его гарантированно.
+            $threshold = max(3, (int) config('economy.wheel_pity.main', 12) - (int) app(SkillService::class)->effect($locked, 'pity_boost'));
+            $pity = (int) $locked->wheel_pity + 1;
+
+            if ($pity >= $threshold) {
+                $forced = $this->rarestSegment();
+                $segment = $forced['segment'];
+                $index = $forced['index'];
+                $pity = 0;
+            } elseif (($segment['type'] ?? null) === 'pet') {
+                $pity = 0;
+            }
+
+            $locked->forceFill(['wheel_pity' => $pity])->save();
+
             $detail = $this->grant($locked, $segment);
 
             WheelSpin::create([
@@ -106,6 +128,36 @@ class WheelService
     }
 
     /**
+     * Самый редкий сегмент — для pity-гарантии.
+     *
+     * @return array{index: int, segment: array<string, mixed>}
+     */
+    private function rarestSegment(): array
+    {
+        // Pity обещает именно питомца, поэтому сначала ищем pet-сегмент.
+        foreach ($this->segments() as $index => $segment) {
+            if (($segment['type'] ?? null) === 'pet') {
+                return ['index' => $index, 'segment' => (array) $segment];
+            }
+        }
+
+        $rank = ['common' => 0, 'rare' => 1, 'epic' => 2, 'legendary' => 3];
+        $bestIndex = 0;
+        $best = null;
+
+        foreach ($this->segments() as $index => $segment) {
+            $score = $rank[$segment['rarity'] ?? 'common'] ?? 0;
+
+            if ($best === null || $score > ($rank[$best['rarity'] ?? 'common'] ?? 0)) {
+                $best = $segment;
+                $bestIndex = $index;
+            }
+        }
+
+        return ['index' => $bestIndex, 'segment' => (array) $best];
+    }
+
+    /**
      * Applies a prize to the player and returns a human-readable sentence.
      */
     private function grant(User $user, array $segment): string
@@ -128,18 +180,18 @@ class WheelService
 
                 return "Получено: {$name} ×{$quantity}.";
 
-            case 'skin':
-                $skin = $this->skinFor((string) $segment['skin']);
-                $user->skins()->syncWithoutDetaching([$skin->id => ['is_equipped' => false]]);
-
-                return "Скин «{$skin->name}» добавлен в гардероб.";
-
             case 'pet':
-                $type = (string) $segment['pet'];
-                $owned = $user->pets()->where('type', $type)->count();
+                $species = $this->drawSpecies();
+
+                if ($species === null) {
+                    return 'Питомец не найден.';
+                }
+
+                $owned = $user->pets()->where('species_id', $species->id)->count();
                 $pet = $user->pets()->create([
-                    'type' => $type,
-                    'name' => (self::PET_LABELS[$type] ?? 'Companion').' '.($owned + 2),
+                    'species_id' => $species->id,
+                    'type' => $species->sprite_type,
+                    'name' => $species->name.' '.($owned + 2),
                     'hunger' => 60,
                     'happiness' => 60,
                     'level' => 1,
@@ -148,31 +200,43 @@ class WheelService
                     'is_dead' => false,
                 ]);
 
-                return "Новый питомец: {$pet->name}. Активируйте его на странице Pets.";
+                return "Новый питомец: {$pet->name} ({$species->rarity}). Активируйте его на странице Pets.";
         }
 
         return 'Пусто.';
     }
 
     /**
-     * Skins are seeded from config, but the wheel stays functional even if a
-     * fresh install skipped the seeder.
+     * Draws an active species, weighted by its rarity tier.
      */
-    private function skinFor(string $key): PetSkin
+    public function drawSpecies(): ?PetSpecies
     {
-        $definition = config("skins.{$key}");
+        $weights = (array) config('rarity.drop_weights', []);
+        $species = PetSpecies::where('is_active', true)->where('is_admin_only', false)->get();
 
-        if (! is_array($definition)) {
-            throw new RuntimeException("Unknown skin: {$key}");
+        $pool = $species
+            ->map(fn (PetSpecies $row): array => [
+                'species' => $row,
+                'weight' => max(0, (int) ($weights[$row->rarity] ?? 0)),
+            ])
+            ->filter(fn (array $entry): bool => $entry['weight'] > 0)
+            ->values();
+
+        if ($pool->isEmpty()) {
+            return null;
         }
 
-        return PetSkin::firstOrCreate(
-            ['name' => $definition['name']],
-            [
-                'type' => $definition['type'],
-                'rarity' => $definition['rarity'],
-                'image_path' => $definition['image_path'],
-            ],
-        );
+        $roll = random_int(1, (int) $pool->sum('weight'));
+        $running = 0;
+
+        foreach ($pool as $entry) {
+            $running += $entry['weight'];
+
+            if ($roll <= $running) {
+                return $entry['species'];
+            }
+        }
+
+        return $pool->last()['species'];
     }
 }

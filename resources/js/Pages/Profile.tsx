@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import GameLayout from '../Layouts/GameLayout';
-import PetAvatar, { type EquippedSkin } from '../Components/Pet/PetAvatar';
+import PetAvatar, { type SkinLayer } from '../Components/Pet/PetAvatar';
 import type { PetType, SharedProps } from '../types';
 import { formatYuan, initials, petVisuals } from '../lib/utils';
 
@@ -33,11 +33,20 @@ interface ProfileStats {
     skins: number;
 }
 
+interface ActivityRow {
+    type: 'order' | 'achievement' | 'wheel' | 'auction';
+    title: string;
+    description: string;
+    amount: number | null;
+    at: string | null;
+}
+
 interface ProfileProps {
     profile: PublicProfile;
     pet: ProfilePet | null;
-    skin: EquippedSkin | null;
+    skins: SkinLayer[];
     stats: ProfileStats;
+    activity: ActivityRow[];
     isOwner: boolean;
 }
 
@@ -68,14 +77,14 @@ function Avatar({ profile, size = 'lg' }: { profile: PublicProfile; size?: 'lg' 
 
     return (
         <span
-            className={`${dimensions} flex shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-300/[0.12] to-transparent font-semibold text-cyan-100 shadow-glow`}
+            className={`${dimensions} flex shrink-0 items-center justify-center rounded-2xl border border-[#c9a961]/20 bg-gradient-to-br from-[#c9a961]/[0.12] to-transparent font-semibold text-cyan-100 shadow-glow`}
         >
             {initials(profile.name)}
         </span>
     );
 }
 
-export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileProps) {
+export default function Profile({ profile, pet, skins, stats, activity, isOwner }: ProfileProps) {
     const { auth } = usePage<SharedProps>().props;
     const viewer = auth.user;
 
@@ -103,52 +112,52 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
 
     return (
         <GameLayout
-            title={isOwner ? 'My profile' : profile.name}
-            eyebrow={isOwner ? 'Personal dossier' : 'Public dossier'}
+            title={isOwner ? 'Мой профиль' : profile.name}
+            eyebrow={isOwner ? 'Личное дело' : 'Публичный профиль'}
             subtitle={
                 isOwner
-                    ? 'Your identity in the exchange — avatar, bio and public stats.'
+                    ? 'Ваш профиль на бирже — аватар, био и публичная статистика.'
                     : `Public record of ${profile.name}.`
             }
             actions={
                 <div className="flex items-center gap-2">
                     {viewer?.role === 'admin' && (
                         <Link href="/admin" className="btn-ghost px-3 py-2 text-xs">
-                            Admin
+                            Админ
                         </Link>
                     )}
                     {isOwner ? (
                         <Link href="/pets" className="btn-primary px-3 py-2 text-xs">
-                            My pets
+                            Мои питомцы
                         </Link>
                     ) : (
                         <Link href="/leaderboard" className="btn-ghost px-3 py-2 text-xs">
-                            Leaderboard
+                            Рейтинг
                         </Link>
                     )}
                 </div>
             }
         >
-            <Head title={isOwner ? 'My profile' : profile.name} />
+            <Head title={isOwner ? 'Мой профиль' : profile.name} />
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
                 <section className="panel overflow-hidden">
                     <div className="panel-header">
-                        <span className="mono-label">Identity</span>
+                        <span className="mono-label">Личность</span>
                         <div className="flex items-center gap-2">
                             {profile.is_banned && (
-                                <span className="rounded-full border border-rose-400/30 bg-rose-400/[0.1] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-rose-200">
-                                    banned
+                                <span className="rounded-full border border-[#b57d76]/30 bg-[#b57d76]/[0.1] px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] text-rose-200">
+                                    заблокирован
                                 </span>
                             )}
                             <span
-                                className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${
+                                className={`rounded-full border px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] ${
                                     profile.role === 'admin'
-                                        ? 'border-violet-300/25 bg-violet-300/[0.08] text-violet-200'
-                                        : 'border-emerald-300/15 bg-emerald-300/[0.05] text-emerald-200/80'
+                                        ? 'border-[#b8a9c9]/25 bg-[#b8a9c9]/[0.08] text-[#cfc3dd]'
+                                        : 'border-[#9caf8e]/15 bg-[#9caf8e]/[0.05] text-[#b3c4a6]/80'
                                 }`}
                             >
-                                {profile.role}
+                                {profile.role === 'admin' ? 'админ' : 'игрок'}
                             </span>
                         </div>
                     </div>
@@ -164,59 +173,104 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
                                     {profile.name}
                                 </h2>
                                 {profile.email && (
-                                    <p className="mt-1 truncate font-mono text-[11px] text-slate-500">
+                                    <p className="mt-1 truncate font-sans text-[12.5px] text-neutral-500">
                                         {profile.email}
                                     </p>
                                 )}
-                                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">
-                                    joined {joinedLabel(profile.joined_at)}
+                                <p className="mt-1 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-600">
+                                    в игре с {joinedLabel(profile.joined_at)}
                                 </p>
                             </div>
                         </div>
 
                         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                                <p className="mono-label">Balance</p>
-                                <p className="mt-2 font-mono text-lg text-cyan-200">
+                                <p className="mono-label">Баланс</p>
+                                <p className="mt-2 font-sans text-lg text-[#e0cb96]">
                                     {formatYuan(profile.balance)}
                                 </p>
                             </div>
                             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                                <p className="mono-label">Completed orders</p>
-                                <p className="mt-2 font-mono text-lg text-slate-200">
+                                <p className="mono-label">Заказов</p>
+                                <p className="mt-2 font-sans text-lg text-slate-200">
                                     {stats.completed_orders}
                                 </p>
                             </div>
                             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                                <p className="mono-label">Total earned</p>
-                                <p className="mt-2 font-mono text-lg text-amber-200">
+                                <p className="mono-label">Заработано</p>
+                                <p className="mt-2 font-sans text-lg text-[#e0cb96]">
                                     {formatYuan(stats.total_earned)}
                                 </p>
                             </div>
                             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-                                <p className="mono-label">Collection</p>
-                                <p className="mt-2 font-mono text-sm text-slate-300">
-                                    {stats.pets} pets · {stats.skins} skins
+                                <p className="mono-label">Коллекция</p>
+                                <p className="mt-2 font-sans text-sm text-neutral-300">
+                                    {stats.pets} питомцев · {stats.skins} скинов
                                 </p>
                             </div>
                         </div>
 
                         <div className="mt-5 rounded-xl border border-white/[0.07] bg-ink-950/35 p-4">
-                            <p className="mono-label">Bio</p>
-                            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                {profile.bio || 'No bio yet.'}
+                            <p className="mono-label">О себе</p>
+                            <p className="mt-2 text-sm leading-relaxed text-neutral-400">
+                                {profile.bio || 'Био пока нет.'}
                             </p>
+                        </div>
+
+                        <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                            <div className="flex items-center justify-between">
+                                <p className="mono-label">Активность</p>
+                                <span className="font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-600">
+                                    последние события
+                                </span>
+                            </div>
+
+                            {activity.length === 0 ? (
+                                <p className="mt-3 text-xs text-neutral-500">
+                                    Пока тихо: сдайте заказ или прокрутите колесо.
+                                </p>
+                            ) : (
+                                <ul className="mt-3 space-y-2">
+                                    {activity.map((row, index) => (
+                                        <li key={`${row.type}-${index}`} className="flex items-start gap-3">
+                                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] font-sans text-[12px] text-[#e0cb96]">
+                                                {row.type === 'order' ? '✓' : row.type === 'achievement' ? '★' : row.type === 'wheel' ? '◉' : '⇄'}
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-[13px] text-neutral-200">{row.title}</p>
+                                                <p className="font-sans text-[12px] text-neutral-600">
+                                                    {row.at
+                                                        ? new Date(row.at).toLocaleString('ru-RU', {
+                                                              day: '2-digit',
+                                                              month: '2-digit',
+                                                              hour: '2-digit',
+                                                              minute: '2-digit',
+                                                          })
+                                                        : '—'}
+                                                    {' · '}
+                                                    {row.description}
+                                                </p>
+                                            </div>
+                                            {row.amount !== null && row.amount > 0 && (
+                                                <span className="shrink-0 font-sans text-[12px] text-[#e0cb96]">
+                                                    {formatYuan(row.amount)}
+                                                </span>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     </div>
 
                     {isOwner && (
                         <div className="border-t border-white/[0.06] p-5 sm:p-6">
-                            <p className="mono-label">Edit profile</p>
+                            <p className="mono-label">Редактировать профиль</p>
 
                             <div className="mt-4 grid gap-5 sm:grid-cols-2">
                                 <form onSubmit={submitAvatar} className="space-y-2">
                                     <label htmlFor="avatar" className="field-label">
-                                        Avatar
+                                        Аватар
                                     </label>
                                     <input
                                         id="avatar"
@@ -225,9 +279,9 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
                                         onChange={(event) =>
                                             avatarForm.setData('avatar', event.target.files?.[0] ?? null)
                                         }
-                                        className="w-full rounded-xl border border-white/10 bg-ink-950/70 px-3 py-2 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-300 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-ink-950"
+                                        className="w-full rounded-xl border border-white/10 bg-ink-950/70 px-3 py-2 text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#c9a961] file:px-3 file:py-1.5 file:text-[12.5px] file:font-semibold file:text-ink-950"
                                     />
-                                    <p className="text-[10px] text-slate-600">
+                                    <p className="text-[12px] text-neutral-600">
                                         JPEG или PNG, до 2 МБ.
                                     </p>
                                     {avatarForm.errors.avatar && (
@@ -241,7 +295,7 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
                                         {avatarForm.processing ? 'Загружаем…' : 'Загрузить аватар'}
                                     </button>
                                     {avatarForm.progress && (
-                                        <p className="font-mono text-[10px] text-slate-500">
+                                        <p className="font-sans text-[12px] text-neutral-500">
                                             {avatarForm.progress.percentage}%
                                         </p>
                                     )}
@@ -249,7 +303,7 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
 
                                 <form onSubmit={submitBio} className="space-y-2">
                                     <label htmlFor="bio" className="field-label">
-                                        Bio
+                                        О себе
                                     </label>
                                     <textarea
                                         id="bio"
@@ -278,47 +332,47 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
 
                 <div className="space-y-5">
                     <section className="panel p-5 sm:p-6">
-                        <p className="mono-label">Active companion</p>
+                        <p className="mono-label">Активный питомец</p>
 
                         {pet ? (
                             <div className="mt-4">
                                 <div className="flex items-center justify-center py-2">
-                                    <PetAvatar type={pet.type} skin={skin} emojiClassName="text-[68px]" />
+                                    <PetAvatar type={pet.type} skins={skins} size={110} />
                                 </div>
                                 <p className="mt-2 text-center text-sm font-semibold text-white">
                                     {pet.name}
                                 </p>
-                                <p className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-slate-500">
+                                <p className="mt-1 text-center font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
                                     {petVisuals[pet.type]?.label ?? pet.type} · Lv. {pet.level}
                                 </p>
 
-                                {skin && (
-                                    <p className="mt-2 text-center font-mono text-[9.5px] uppercase tracking-[0.12em] text-cyan-200/80">
-                                        wearing {skin.name}
+                                {skins.length > 0 && (
+                                    <p className="mt-2 text-center font-sans text-[12px] uppercase tracking-[0.12em] text-[#e0cb96]/80">
+                                        надето: {skins.map((layer) => layer.name).join(' · ')}
                                     </p>
                                 )}
 
                                 <div className="mt-4 space-y-2">
                                     <div>
-                                        <div className="mb-1 flex justify-between font-mono text-[9.5px] text-slate-500">
-                                            <span>hunger</span>
+                                        <div className="mb-1 flex justify-between font-sans text-[12px] text-neutral-500">
+                                            <span>сытость</span>
                                             <span>{pet.hunger} / 100</span>
                                         </div>
                                         <div className="stat-bar">
                                             <div
-                                                className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300"
+                                                className="h-full rounded-full bg-gradient-to-r from-[#c9a961] to-[#9caf8e]"
                                                 style={{ width: `${pet.hunger}%` }}
                                             />
                                         </div>
                                     </div>
                                     <div>
-                                        <div className="mb-1 flex justify-between font-mono text-[9.5px] text-slate-500">
-                                            <span>happiness</span>
+                                        <div className="mb-1 flex justify-between font-sans text-[12px] text-neutral-500">
+                                            <span>настроение</span>
                                             <span>{pet.happiness} / 100</span>
                                         </div>
                                         <div className="stat-bar">
                                             <div
-                                                className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400"
+                                                className="h-full rounded-full bg-gradient-to-r from-[#c9a961] to-[#8a7442]"
                                                 style={{ width: `${pet.happiness}%` }}
                                             />
                                         </div>
@@ -326,22 +380,22 @@ export default function Profile({ profile, pet, skin, stats, isOwner }: ProfileP
                                 </div>
                             </div>
                         ) : (
-                            <p className="mt-3 text-xs text-slate-500">No active companion.</p>
+                            <p className="mt-3 text-xs text-neutral-500">Нет активного питомца.</p>
                         )}
                     </section>
 
                     {isOwner && (
                         <section className="panel p-5 sm:p-6">
-                            <p className="mono-label">Shortcuts</p>
+                            <p className="mono-label">Быстрые ссылки</p>
                             <div className="mt-3 grid gap-2">
                                 <Link href="/pets" className="btn-ghost w-full justify-between py-2 text-xs">
-                                    My pets <span className="text-slate-600">→</span>
+                                    Мои питомцы <span className="text-neutral-600">→</span>
                                 </Link>
                                 <Link href="/auction" className="btn-ghost w-full justify-between py-2 text-xs">
-                                    Auction <span className="text-slate-600">→</span>
+                                    Аукцион <span className="text-neutral-600">→</span>
                                 </Link>
                                 <Link href="/shop" className="btn-ghost w-full justify-between py-2 text-xs">
-                                    Pet shop <span className="text-slate-600">→</span>
+                                    Зоомагазин <span className="text-neutral-600">→</span>
                                 </Link>
                             </div>
                         </section>

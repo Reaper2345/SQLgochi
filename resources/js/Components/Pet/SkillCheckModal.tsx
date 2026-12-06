@@ -1,21 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadPreferences, skillCheckSpeedFactor } from '../../lib/preferences';
 
 export type SkillLevel = 'perfect' | 'good' | 'miss';
 
+export interface SkillChallenge {
+    id: string;
+    target: number;
+    direction: 'cw' | 'ccw';
+}
+
 interface SkillCheckModalProps {
     open: boolean;
+    challenge: SkillChallenge | null;
     title?: string;
     hint?: string;
-    onResult: (level: SkillLevel) => void;
+    onResult: (level: SkillLevel, angle: number, challengeId: string) => void;
     onClose: () => void;
 }
 
 const SIZE = 240;
 const CENTER = SIZE / 2;
-const RADIUS = 84;
-const PERFECT_HALF = 12; // degrees either side of the top marker
-const GOOD_HALF = 30;
-const DEGREES_PER_MS = 360 / 1000; // one full circle per second
+const RADIUS = 86;
+
+const PERFECT_HALF = 12; // green zone: ±12°
+const GOOD_HALF = 30; // yellow zone: ±30°
+const DEGREES_PER_MS = 400 / 1000; // 400°/s ≈ full circle in 0.9s
+const TIME_LIMIT_MS = 5000;
+
+const SPIN_SOUND = '/sounds/skillcheck.mp3';
+const PERFECT_SOUND = '/sounds/skillcheck_perfect.mp3';
 
 function pointOnCircle(degrees: number, radius = RADIUS): { x: number; y: number } {
     const radians = ((degrees - 90) * Math.PI) / 180;
@@ -29,20 +42,20 @@ function pointOnCircle(degrees: number, radius = RADIUS): { x: number; y: number
 function arcPath(from: number, to: number, radius = RADIUS): string {
     const start = pointOnCircle(from, radius);
     const end = pointOnCircle(to, radius);
-    const sweep = ((to - from) % 360 + 360) % 360;
+    const sweep = ((((to - from) % 360) + 360) % 360) || 360;
 
     return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${sweep > 180 ? 1 : 0} 1 ${end.x} ${end.y}`;
 }
 
-/** Angular distance to the target marker at 12 o'clock. */
-function distanceFromTarget(degrees: number): number {
-    const normalized = ((degrees % 360) + 360) % 360;
+/** Smallest angular distance between two bearings, 0..180. */
+function angleDistance(a: number, b: number): number {
+    const diff = Math.abs((((a - b) % 360) + 360) % 360);
 
-    return Math.min(normalized, 360 - normalized);
+    return diff > 180 ? 360 - diff : diff;
 }
 
-function levelFor(degrees: number): SkillLevel {
-    const distance = distanceFromTarget(degrees);
+function levelFor(needle: number, target: number): SkillLevel {
+    const distance = angleDistance(needle, target);
 
     if (distance <= PERFECT_HALF) {
         return 'perfect';
@@ -58,39 +71,70 @@ function levelFor(degrees: number): SkillLevel {
 const RESULT_COPY: Record<SkillLevel, { title: string; className: string }> = {
     perfect: {
         title: 'ИДЕАЛЬНО!',
-        className: 'border-emerald-300/40 bg-emerald-300/[0.12] text-emerald-200',
+        className: 'border-[#9caf8e]/60 bg-[#9caf8e]/15 text-[#b3c4a6]',
     },
     good: {
         title: 'ХОРОШО',
-        className: 'border-amber-300/40 bg-amber-300/[0.12] text-amber-200',
+        className: 'border-signal/60 bg-signal/15 text-signal-soft',
     },
     miss: {
         title: 'КОТ ОБИДЕЛСЯ!',
-        className: 'border-rose-400/40 bg-rose-400/[0.12] text-rose-200',
+        className: 'border-[#b57d76]/60 bg-[#b57d76]/15 text-[#c98f87]',
     },
 };
 
 export default function SkillCheckModal({
     open,
+    challenge,
     title = 'Skill check',
     hint = 'Нажмите ПРОБЕЛ, когда указатель в зелёной зоне',
     onResult,
     onClose,
 }: SkillCheckModalProps) {
     const [angle, setAngle] = useState(0);
+    const [zoneAngle, setZoneAngle] = useState(120);
     const [result, setResult] = useState<SkillLevel | null>(null);
     const [reversed, setReversed] = useState(false);
+    const [playedSound, setPlayedSound] = useState<string | null>(null);
+    const [remaining, setRemaining] = useState(1);
 
     const angleRef = useRef(0);
+    const zoneRef = useRef(120);
     const directionRef = useRef(1);
     const settledRef = useRef(false);
     const frameRef = useRef<number | null>(null);
     const lastFrameRef = useRef<number | null>(null);
+    const startedAtRef = useRef<number>(0);
+    const spinAudioRef = useRef<HTMLAudioElement | null>(null);
+    const perfectAudioRef = useRef<HTMLAudioElement | null>(null);
 
     const stop = useCallback(() => {
         if (frameRef.current !== null) {
             cancelAnimationFrame(frameRef.current);
             frameRef.current = null;
+        }
+
+        if (spinAudioRef.current) {
+            spinAudioRef.current.pause();
+            spinAudioRef.current.currentTime = 0;
+        }
+    }, []);
+
+    const playPerfectSound = useCallback(() => {
+        if (!loadPreferences().sound) {
+            setPlayedSound('perfect');
+
+            return;
+        }
+
+        try {
+            const audio = new Audio(PERFECT_SOUND);
+            audio.volume = 0.85;
+            perfectAudioRef.current = audio;
+            void audio.play().catch(() => undefined);
+            setPlayedSound('perfect');
+        } catch {
+            // Audio is a nice-to-have; never break the check because of it.
         }
     }, []);
 
@@ -103,29 +147,66 @@ export default function SkillCheckModal({
             settledRef.current = true;
             stop();
             setResult(level);
+            setRemaining(0);
 
-            window.setTimeout(() => onResult(level), 620);
+            if (level === 'perfect') {
+                playPerfectSound();
+            }
+
+            window.setTimeout(() => {
+                if (challenge !== null) {
+                    onResult(level, angleRef.current, challenge.id);
+                }
+            }, 650);
         },
-        [onResult, stop],
+        [challenge, onResult, playPerfectSound, stop],
     );
 
-    // Reset + start the animation each time the modal opens.
+    // Reset, randomise the target zone and start spinning each time it opens.
     useEffect(() => {
-        if (!open) {
+        if (!open || challenge === null) {
             settledRef.current = true;
             stop();
+            setResult(null);
+            setPlayedSound(null);
 
             return;
         }
 
         settledRef.current = false;
         lastFrameRef.current = null;
-        angleRef.current = Math.random() * 360;
-        directionRef.current = Math.random() < 0.2 ? -1 : 1;
+        startedAtRef.current = performance.now();
 
-        setAngle(angleRef.current);
+        // Target and direction come from the server-issued challenge.
+        const target = challenge.target;
+        zoneRef.current = target;
+        setZoneAngle(target);
+
+        angleRef.current = 0;
+        setAngle(0);
+
+        directionRef.current = challenge.direction === 'ccw' ? -1 : 1;
         setReversed(directionRef.current === -1);
         setResult(null);
+        setPlayedSound(null);
+        setRemaining(1);
+
+        const prefs = loadPreferences();
+        const speedFactor = skillCheckSpeedFactor(prefs);
+
+        try {
+            if (!prefs.sound) {
+                throw new Error('sound disabled');
+            }
+
+            const spinAudio = new Audio(SPIN_SOUND);
+            spinAudio.volume = 0.6;
+            spinAudioRef.current = spinAudio;
+            void spinAudio.play().catch(() => undefined);
+            setPlayedSound('spin');
+        } catch {
+            // ignore autoplay failures
+        }
 
         const step = (now: number) => {
             if (settledRef.current) {
@@ -138,9 +219,19 @@ export default function SkillCheckModal({
 
             const delta = Math.min(now - lastFrameRef.current, 64);
             lastFrameRef.current = now;
+
             angleRef.current =
-                (angleRef.current + directionRef.current * DEGREES_PER_MS * delta + 360) % 360;
+                (angleRef.current + directionRef.current * DEGREES_PER_MS * speedFactor * delta + 360) % 360;
             setAngle(angleRef.current);
+
+            const elapsed = now - startedAtRef.current;
+            setRemaining(Math.max(0, 1 - elapsed / TIME_LIMIT_MS));
+
+            if (elapsed >= TIME_LIMIT_MS) {
+                finish('miss');
+
+                return;
+            }
 
             frameRef.current = requestAnimationFrame(step);
         };
@@ -150,7 +241,7 @@ export default function SkillCheckModal({
         return () => {
             stop();
         };
-    }, [finish, open, stop]);
+    }, [challenge, finish, open, stop]);
 
     // Spacebar is the input; Escape aborts.
     useEffect(() => {
@@ -161,7 +252,7 @@ export default function SkillCheckModal({
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.code === 'Space' || event.key === ' ') {
                 event.preventDefault();
-                finish(levelFor(angleRef.current));
+                finish(levelFor(angleRef.current, zoneRef.current));
             }
 
             if (event.key === 'Escape') {
@@ -181,15 +272,18 @@ export default function SkillCheckModal({
         return null;
     }
 
-    const needle = pointOnCircle(angle, RADIUS - 16);
+    const needle = pointOnCircle(angle, RADIUS - 2);
     const resultCopy = result ? RESULT_COPY[result] : null;
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/85 px-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-barber-black/90 px-4 backdrop-blur-sm"
             data-testid="skill-check"
             data-angle={angle.toFixed(2)}
+            data-zone={zoneAngle.toFixed(2)}
             data-direction={reversed ? 'ccw' : 'cw'}
+            data-result={result ?? ''}
+            data-sound={playedSound ?? ''}
         >
             <div
                 role="dialog"
@@ -199,104 +293,134 @@ export default function SkillCheckModal({
             >
                 <div className="flex items-center justify-between">
                     <p className="mono-label">{title}</p>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close skill check"
-                        className="flex h-6 w-6 items-center justify-center rounded text-slate-500 transition hover:bg-white/[0.06] hover:text-white"
-                    >
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            className="h-3 w-3"
-                            aria-hidden="true"
+                    <div className="flex items-center gap-2">
+                        {reversed && (
+                            <span
+                                className="flex items-center gap-1 rounded-full border border-[#b57d76]/50 bg-[#b57d76]/10 px-2 py-0.5 text-[12px] uppercase tracking-[0.12em] text-[#c98f87]"
+                                data-testid="skill-check-inverted"
+                            >
+                                ⚠ обратно
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label="Закрыть"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-barber-muted transition hover:bg-white/[0.06] hover:text-barber-text"
                         >
-                            <path d="M6 6l12 12M18 6L6 18" />
-                        </svg>
-                    </button>
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                            >
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
-                <div className="relative mx-auto mt-4 flex justify-center">
-                    <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+                <div className="relative mx-auto mt-5 flex justify-center">
+                    <svg
+                        width={SIZE}
+                        height={SIZE}
+                        viewBox={`0 0 ${SIZE} ${SIZE}`}
+                        className="overflow-visible"
+                        aria-hidden="true"
+                    >
+                        {/* outer hairline ring */}
                         <circle
                             cx={CENTER}
                             cy={CENTER}
                             r={RADIUS}
                             fill="none"
-                            stroke="rgba(148,163,184,0.16)"
-                            strokeWidth={14}
+                            stroke={reversed ? 'rgba(181,125,118,0.45)' : 'rgba(245,245,245,0.28)'}
+                            strokeWidth={1.5}
                         />
 
+                        {/* good zone: faint translucent band, no hard edges */}
                         <path
-                            d={arcPath(-GOOD_HALF, -PERFECT_HALF)}
+                            d={arcPath(zoneAngle - GOOD_HALF, zoneAngle - PERFECT_HALF)}
                             fill="none"
-                            stroke="rgba(251,191,36,0.85)"
-                            strokeWidth={14}
-                            strokeLinecap="round"
+                            stroke="rgba(201,169,97,0.22)"
+                            strokeWidth={9}
+                            strokeLinecap="butt"
                         />
                         <path
-                            d={arcPath(PERFECT_HALF, GOOD_HALF)}
+                            d={arcPath(zoneAngle + PERFECT_HALF, zoneAngle + GOOD_HALF)}
                             fill="none"
-                            stroke="rgba(251,191,36,0.85)"
-                            strokeWidth={14}
-                            strokeLinecap="round"
+                            stroke="rgba(201,169,97,0.22)"
+                            strokeWidth={9}
+                            strokeLinecap="butt"
                         />
 
+                        {/* perfect window: thin gold tick with a soft glow */}
                         <path
-                            d={arcPath(-PERFECT_HALF, PERFECT_HALF)}
+                            d={arcPath(zoneAngle - PERFECT_HALF, zoneAngle + PERFECT_HALF)}
                             fill="none"
-                            stroke="#34d399"
-                            strokeWidth={16}
-                            strokeLinecap="round"
+                            stroke="#c9a961"
+                            strokeWidth={11}
+                            strokeLinecap="butt"
+                            opacity={0.14}
+                        />
+                        <path
+                            d={arcPath(zoneAngle - PERFECT_HALF, zoneAngle + PERFECT_HALF)}
+                            fill="none"
+                            stroke="#c9a961"
+                            strokeWidth={3.5}
+                            strokeLinecap="butt"
                         />
 
-                        <circle cx={CENTER} cy={CENTER} r={5} fill="rgba(148,163,184,0.35)" />
-
+                        {/* cursor: thin white line from hub to rim */}
                         <line
                             x1={CENTER}
                             y1={CENTER}
                             x2={needle.x}
                             y2={needle.y}
-                            stroke="#e2e8f0"
-                            strokeWidth={3}
+                            stroke="#f5f5f5"
+                            strokeWidth={2}
                             strokeLinecap="round"
+                            opacity={result ? 0.35 : 1}
                         />
-                        <circle cx={needle.x} cy={needle.y} r={6} fill="#f8fafc" />
+                        <circle cx={needle.x} cy={needle.y} r={3} fill="#f5f5f5" opacity={result ? 0.35 : 1} />
+                        <circle cx={CENTER} cy={CENTER} r={2} fill="rgba(245,245,245,0.5)" />
                     </svg>
+                </div>
 
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                        <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-500">
-                            skill check
-                        </span>
-                    </div>
+                {/* timer bar */}
+                <div className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                    <div
+                        className="h-full rounded-full bg-signal transition-[width] duration-100 ease-linear"
+                        style={{ width: `${Math.round(remaining * 100)}%` }}
+                    />
                 </div>
 
                 <div className="mt-3 text-center">
                     {resultCopy ? (
                         <p
-                            className={`inline-flex rounded-lg border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] ${resultCopy.className}`}
+                            className={`inline-flex rounded-full border px-3 py-1.5 text-[12.5px] uppercase tracking-[0.14em] ${resultCopy.className}`}
                         >
                             {resultCopy.title}
                         </p>
                     ) : (
-                        <p className="text-[11px] leading-relaxed text-slate-400">{hint}</p>
+                        <p className="text-[12.5px] leading-relaxed text-barber-muted">{hint}</p>
                     )}
                 </div>
 
                 <div className="mt-5 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-600">
-                        {reversed ? 'inverted spin' : 'normal spin'}
+                    <span className="text-[12px] uppercase tracking-[0.14em] text-barber-muted">
+                        {reversed ? 'инверсия: против часовой' : 'по часовой стрелке'}
                     </span>
                     <button
                         type="button"
-                        onClick={() => finish(levelFor(angleRef.current))}
+                        onClick={() => finish(levelFor(angleRef.current, zoneRef.current))}
                         disabled={result !== null}
                         className="btn-primary px-4 py-2 text-xs"
                     >
-                        Hit · Space
+                        Пробел
                     </button>
                 </div>
             </div>

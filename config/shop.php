@@ -13,24 +13,24 @@
 return [
     'items' => [
         'dry_food' => [
-            'name' => 'Dry food',
-            'description' => 'A plain bag of kibble. Keeps the bowl full.',
+            'name' => 'Сухой корм',
+            'description' => 'Простой сухой корм. Миска всегда полная.',
             'price' => 50,
             'effect' => ['hunger' => 20],
             'icon' => '🥣',
             'rarity' => 'common',
         ],
         'premium_food' => [
-            'name' => 'Premium food',
-            'description' => 'Chef-grade pâté. The good stuff.',
+            'name' => 'Премиум-корм',
+            'description' => 'Паштет шеф-повара. Лучшее для питомца.',
             'price' => 120,
             'effect' => ['hunger' => 50],
             'icon' => '🍖',
             'rarity' => 'rare',
         ],
         'catnip_toy' => [
-            'name' => 'Catnip toy',
-            'description' => 'A fuzzy mouse that makes the whole room spin.',
+            'name' => 'Игрушка с кошачьей мятой',
+            'description' => 'Пушистая мышка, от которой кружится голова.',
             'price' => 80,
             'effect' => ['happiness' => 25],
             'icon' => '🧶',

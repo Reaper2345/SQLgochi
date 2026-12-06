@@ -20,22 +20,29 @@ function TableNode({ id, data, selected }: NodeProps<TableNodeData>) {
     return (
         <div
             className={`w-[248px] overflow-hidden rounded-xl border bg-ink-900/95 shadow-panel backdrop-blur transition ${
-                data.unconnected
-                    ? 'border-dashed border-[#c9a961]/50'
-                    : selected
-                      ? 'border-[#c9a961]/60 shadow-[0_0_0_1px_rgba(201,169,97,0.35),0_22px_60px_-30px_rgba(201,169,97,0.55)]'
+                data.invalid
+                    ? 'border-[#b57d76] ring-2 ring-[#b57d76]/70'
+                    : data.unconnected
+                      ? 'border-dashed border-[#c9a961]/50'
+                      : selected
+                        ? 'border-[#c9a961]/60 shadow-[0_0_0_1px_rgba(201,169,97,0.35),0_22px_60px_-30px_rgba(201,169,97,0.55)]'
+
                       : 'border-white/[0.09]'
             }`}
         >
             <Handle
                 type="target"
+                id="table-target"
                 position={Position.Left}
                 className="!h-7 !w-7 !border-2 !border-ink-950 !bg-[#c9a961]"
+
             />
             <Handle
                 type="source"
+                id="table-source"
                 position={Position.Right}
                 className="!h-7 !w-7 !border-2 !border-ink-950 !bg-[#c9a961]"
+
             />
 
             <div className="flex items-center gap-2 border-b border-white/[0.07] bg-white/[0.03] px-2.5 py-2">
@@ -95,9 +102,21 @@ function TableNode({ id, data, selected }: NodeProps<TableNodeData>) {
                 {data.columns.map((column, index) => (
                     <div
                         key={`${column.name}-${index}`}
-                        className="group flex items-center gap-1.5 px-2 py-1.5"
+                        className={`group relative flex items-center gap-1.5 px-2 py-1.5 ${
+                            data.invalidColumns?.includes(column.name)
+                                ? 'bg-[#b57d76]/15 shadow-[inset_2px_0_0_#b57d76]'
+                                : ''
+                        }`}
                     >
-                        <span className="h-1 w-1 shrink-0 rounded-full bg-[#c9a961]/50" />
+                        <span className="h-1 w-1 shrink-0 rounded-full bg-[#c9a961]/60" />
+                        <Handle
+                            type="source"
+                            id={`column:${index}`}
+                            position={Position.Right}
+                            className="!h-3 !w-3 !border !border-ink-950 !bg-[#c9a961]"
+                            style={{ top: '50%', right: 2 }}
+                        />
+
                         <input
                             value={column.name}
                             onChange={(event) => updateColumn(id, index, { name: event.target.value })}

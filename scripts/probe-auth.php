@@ -16,3 +16,8 @@ echo 'role='.($user?->role ?? '-').PHP_EOL;
 echo 'banned='.(int) ($user?->is_banned ?? 0).PHP_EOL;
 echo 'verified='.($user?->email_verified_at?->toIso8601String() ?? 'no').PHP_EOL;
 echo 'hash='.($user !== null && Illuminate\Support\Facades\Hash::check($password, $user->password) ? 'OK' : 'FAIL').PHP_EOL;
+echo 'password_verify='.($user !== null && password_verify($password, $user->password) ? 'OK' : 'FAIL').PHP_EOL;
+
+$fresh = Illuminate\Support\Facades\Hash::make('testpassword123');
+echo 'make_check='.(Illuminate\Support\Facades\Hash::check('testpassword123', $fresh) ? 'OK' : 'FAIL').PHP_EOL;
+echo 'stored_prefix='.($user !== null ? substr((string) $user->password, 0, 20) : '-').PHP_EOL;

@@ -157,7 +157,18 @@ NGINX
 
 ln -sf /etc/nginx/sites-available/sqlgochi /etc/nginx/sites-enabled/sqlgochi
 rm -f /etc/nginx/sites-enabled/barbershop
-if ! nginx -t || ! systemctl reload nginx || ! curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/health >/dev/null; then
+health_ok=0
+if nginx -t && systemctl reload nginx; then
+    for _ in $(seq 1 10); do
+        if curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/health >/dev/null; then
+            health_ok=1
+            break
+        fi
+        sleep 1
+    done
+fi
+
+if [ "$health_ok" -ne 1 ]; then
     echo 'ERROR: SQLgochi vhost failed; restoring Barbershop.' >&2
     rm -f /etc/nginx/sites-enabled/sqlgochi
     ln -sf /etc/nginx/sites-available/barbershop /etc/nginx/sites-enabled/barbershop

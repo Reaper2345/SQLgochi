@@ -13,6 +13,7 @@ class DailyOrderService
     public function current(): ?Order
     {
         $ids = Order::query()
+            ->where('is_competitive', false)
             ->whereIn('status', ['pending', 'in_progress', 'ready_for_queries'])
             ->orderBy('id')
             ->pluck('id')

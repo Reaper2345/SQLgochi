@@ -17,6 +17,10 @@ export interface OrderSummary {
     is_mine?: boolean;
     sandbox_ready: boolean;
     is_daily?: boolean;
+    is_competitive?: boolean;
+    expires_at?: string | null;
+    attempted?: boolean;
+    can_attempt?: boolean;
 }
 
 interface PaginatedOrders {
@@ -58,6 +62,21 @@ const difficultyStyles: Record<OrderSummary['difficulty'], string> = {
     easy: 'border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] text-[#b3c4a6]',
     hard: 'border-[#c9a961]/25 bg-[#c9a961]/[0.08] text-[#e0cb96]',
 };
+
+function formatDeadline(value?: string | null): string | null {
+    if (!value) return null;
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return null;
+
+    return date.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
 
 export default function Orders({ orders, filters, daily }: OrdersProps) {
     const [search, setSearch] = useState(filters.q ?? '');
@@ -182,16 +201,27 @@ export default function Orders({ orders, filters, daily }: OrdersProps) {
                                             {order.title}
                                         </h2>
                                         <p className="mt-0.5 truncate font-sans text-[12px] uppercase tracking-[0.14em] text-neutral-500">
-                                            {order.owner ?? 'не назначен'} · таблиц: {order.tables_count} ·
+                                            {order.is_competitive
+                                                ? (order.status === 'completed'
+                                                    ? `выполнил ${order.owner ?? 'архитектор'}`
+                                                    : 'срочный · первый сдавший')
+                                                : (order.owner ?? 'не назначен')} · таблиц: {order.tables_count} ·
                                             ловушек: {order.traps_count}
                                         </p>
                                     </div>
                                 </div>
-                                <span
-                                    className={`shrink-0 rounded-full border px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] ${statusStyles[order.status]}`}
-                                >
-                                    {STATUS_LABELS[order.status]}
-                                </span>
+                                <div className="flex shrink-0 items-center gap-2">
+                                    {order.is_competitive && (
+                                        <span className="rounded-full border border-[#c98f87]/40 bg-[#b57d76]/[0.10] px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] text-rose-200">
+                                            срочный
+                                        </span>
+                                    )}
+                                    <span
+                                        className={`rounded-full border px-2.5 py-1 font-sans text-[12px] uppercase tracking-[0.14em] ${statusStyles[order.status]}`}
+                                    >
+                                        {STATUS_LABELS[order.status]}
+                                    </span>
+                                </div>
                             </div>
 
                             <div className="px-5 py-5 sm:px-6">
@@ -213,9 +243,14 @@ export default function Orders({ orders, filters, daily }: OrdersProps) {
                                     >
                                         {DIFFICULTY_LABELS[order.difficulty]}
                                     </span>
+                                    {order.is_competitive && order.expires_at && (
+                                        <span className="rounded-md border border-[#b57d76]/30 bg-[#b57d76]/[0.08] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-rose-200">
+                                            до {formatDeadline(order.expires_at)}
+                                        </span>
+                                    )}
                                     {order.has_schema && (
                                         <span className="rounded-md border border-[#c9a961]/20 bg-[#c9a961]/[0.06] px-2 py-1 font-sans text-[12px] uppercase tracking-[0.12em] text-[#e0cb96]">
-                                            черновик сохранён
+                                            {order.is_competitive ? 'ваша попытка сохранена' : 'черновик сохранён'}
                                         </span>
                                     )}
                                 </div>
@@ -230,7 +265,11 @@ export default function Orders({ orders, filters, daily }: OrdersProps) {
                                         <span className="rounded-md border border-[#9caf8e]/25 bg-[#9caf8e]/[0.08] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.12em] text-[#b3c4a6]">
                                             заказ сдан
                                         </span>
-                                    ) : !order.is_mine && order.owner ? (
+                                    ) : order.is_competitive && !order.can_attempt && !order.sandbox_ready ? (
+                                        <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
+                                            заказ закрыт
+                                        </span>
+                                    ) : !order.is_competitive && !order.is_mine && order.owner ? (
                                         <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 font-sans text-[12px] uppercase tracking-[0.12em] text-neutral-500">
                                             выполняет {order.owner}
                                         </span>
@@ -254,7 +293,7 @@ export default function Orders({ orders, filters, daily }: OrdersProps) {
                                             href={`/orders/${order.id}/build`}
                                             className="btn-primary px-4 py-2 text-xs"
                                         >
-                                            Построить схему
+                                            {order.is_competitive ? 'Участвовать' : 'Построить схему'}
                                         </Link>
                                     )}
                                 </div>

@@ -22,7 +22,14 @@ class PruneSandboxes extends Command
         $used = DB::table('orders')
             ->whereNotNull('sandbox_schema')
             ->pluck('sandbox_schema')
+            ->merge(
+                DB::table('order_attempts')
+                    ->whereNotNull('sandbox_schema')
+                    ->pluck('sandbox_schema'),
+            )
             ->filter()
+            ->unique()
+            ->values()
             ->all();
 
         $orphans = $schemas->reject(fn (string $schema): bool => in_array($schema, $used, true));

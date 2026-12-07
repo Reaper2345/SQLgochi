@@ -14,3 +14,5 @@ Schedule::command('db:backup')->dailyAt('04:00');
 Schedule::command('orders:release-stale')->dailyAt('03:30');
 
 Schedule::command('sandbox:prune')->dailyAt('03:00');
+
+Schedule::command('orders:spawn-competitive')->everyMinute();

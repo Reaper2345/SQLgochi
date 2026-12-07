@@ -21,6 +21,17 @@ return [
     // Бонус к награде заказа дня, %.
     'daily_order_bonus_percent' => 25,
 
+    // Соревновательные срочные заказы: появляются сами, платят только первому сдавшему.
+    'competitive_orders' => [
+        'enabled' => (bool) env('COMPETITIVE_ORDERS_ENABLED', true),
+        'daily_quota' => (int) env('COMPETITIVE_ORDERS_DAILY_QUOTA', 2),
+        'chance_percent' => (int) env('COMPETITIVE_ORDERS_CHANCE_PERCENT', 8),
+        'active_limit' => (int) env('COMPETITIVE_ORDERS_ACTIVE_LIMIT', 1),
+        'lifetime_minutes' => (int) env('COMPETITIVE_ORDERS_LIFETIME_MINUTES', 45),
+        'reward_multiplier' => (float) env('COMPETITIVE_ORDERS_REWARD_MULTIPLIER', 0.5),
+        'min_reward' => (int) env('COMPETITIVE_ORDERS_MIN_REWARD', 400),
+    ],
+
     // Награды за заказы по сложности.
     'order_rewards' => [
         'easy' => 800,

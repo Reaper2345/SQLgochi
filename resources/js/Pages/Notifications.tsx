@@ -15,6 +15,7 @@ const ICONS: Record<string, string> = {
     auction_won: '🏆',
     auction_sold: '¥',
     daily_order: '★',
+    competitive_order: '⚡',
     info: '•',
 };
 

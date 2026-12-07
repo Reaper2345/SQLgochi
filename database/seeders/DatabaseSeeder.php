@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             XIVSkinSeeder::class,
             XIVMishaSeeder::class,
             WheelPrizeSeeder::class,
+            StarterOrderSeeder::class,
         ]);
 
         // Demo accounts and demo orders must never exist in production.

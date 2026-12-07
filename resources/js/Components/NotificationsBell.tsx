@@ -97,10 +97,25 @@ export default function NotificationsBell() {
                                 key={item.id}
                                 type="button"
                                 onClick={() => {
-                                    if (!item.is_read) {
-                                        router.post(`/notifications/${item.id}/read`, {}, { preserveScroll: true });
-                                    }
+                                    const target = item.type === 'competitive_order' || item.type === 'daily_order'
+                                        ? '/orders'
+                                        : item.type.startsWith('auction_')
+                                            ? '/auction'
+                                            : '/dashboard';
+
                                     setOpen(false);
+
+                                    if (item.is_read) {
+                                        router.visit(target);
+
+                                        return;
+                                    }
+
+                                    router.post(
+                                        `/notifications/${item.id}/read`,
+                                        {},
+                                        { preserveScroll: true, onSuccess: () => router.visit(target) },
+                                    );
                                 }}
                                 className={`block w-full rounded-lg border px-3 py-2 text-left transition ${
                                     item.is_read

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppNotification;
+use App\Models\User;
 use App\Jobs\SendPushNotification;
 
 class NotificationService
@@ -16,9 +17,31 @@ class NotificationService
             'message' => $message,
         ]);
 
-        SendPushNotification::dispatch($notification->id);
+        SendPushNotification::dispatch($notification->id)->afterCommit();
 
         return $notification;
+    }
+
+    /**
+     * Creates one notification per active verified player. Used for events
+     * that concern the whole exchange, such as a new urgent order.
+     */
+    public function broadcast(string $type, string $title, string $message): int
+    {
+        $created = 0;
+
+        User::query()
+            ->where('is_banned', false)
+            ->whereNotNull('email_verified_at')
+            ->select('id')
+            ->chunkById(200, function ($users) use ($type, $title, $message, &$created): void {
+                foreach ($users as $user) {
+                    $this->push((int) $user->id, $type, $title, $message);
+                    $created++;
+                }
+            });
+
+        return $created;
     }
 
     public function unreadCount(int $userId): int

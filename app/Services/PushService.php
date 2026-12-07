@@ -52,10 +52,16 @@ class PushService
                 ],
             ]);
 
+            $url = match ($notification->type) {
+                'competitive_order', 'daily_order' => '/orders',
+                'auction_outbid', 'auction_won', 'auction_sold' => '/auction',
+                default => '/dashboard',
+            };
+
             $payload = json_encode([
                 'title' => $notification->title,
                 'body' => $notification->message,
-                'url' => '/dashboard',
+                'url' => $url,
                 'tag' => 'sqlgochi-'.$notification->id,
             ], JSON_UNESCAPED_UNICODE);
 

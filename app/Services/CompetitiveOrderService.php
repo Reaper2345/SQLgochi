@@ -95,7 +95,7 @@ class CompetitiveOrderService
         $minReward = max(1, (int) ($config['min_reward'] ?? 400));
         $reward = max($minReward, (int) round((float) $template->reward * $multiplier));
 
-        return Order::create([
+        $order = Order::create([
             'title' => mb_substr('Срочный контракт: '.$template->title, 0, 160),
             'description' => mb_substr(
                 "Срочный заказ. Награду получает только первый, кто сдаст схему.\n\n".$template->description,
@@ -112,6 +112,21 @@ class CompetitiveOrderService
             'expires_at' => now()->addMinutes($lifetime),
             'source_order_id' => $template->id,
         ]);
+
+        try {
+            app(NotificationService::class)->broadcast(
+                'competitive_order',
+                'Срочный заказ',
+                "«{$order->title}». Награда ".number_format((float) $order->reward, 0, '.', ' ').' ¥. Первый, кто сдаст схему, получит оплату.',
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Competitive order notification failed', [
+                'order_id' => $order->id,
+                'reason' => $exception->getMessage(),
+            ]);
+        }
+
+        return $order;
     }
 
     /**

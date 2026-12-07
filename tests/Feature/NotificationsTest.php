@@ -6,8 +6,11 @@ use App\Models\AppNotification;
 use App\Models\AuctionLot;
 use App\Models\Pet;
 use App\Models\User;
+use App\Jobs\SendPushNotification;
+use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class NotificationsTest extends TestCase
@@ -81,6 +84,35 @@ class NotificationsTest extends TestCase
             'user_id' => $first->id,
             'type' => 'auction_outbid',
         ]);
+    }
+
+    public function test_broadcast_reaches_only_verified_non_banned_players(): void
+    {
+        Queue::fake();
+
+        $verified = $this->user();
+        $unverified = User::create([
+            'name' => 'Unverified '.uniqid(),
+            'email' => 'unverified.'.uniqid().'@mail.ru',
+            'password' => Hash::make('password123'),
+        ]);
+        $banned = $this->user();
+        $banned->forceFill(['is_banned' => true])->save();
+
+        $count = app(NotificationService::class)->broadcast(
+            'competitive_order',
+            'Срочный заказ',
+            'Появился новый срочный заказ.',
+        );
+
+        $this->assertGreaterThanOrEqual(1, $count);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $verified->id,
+            'type' => 'competitive_order',
+        ]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $unverified->id]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $banned->id]);
+        Queue::assertPushed(SendPushNotification::class);
     }
 
     public function test_notifications_endpoint_and_read_all(): void

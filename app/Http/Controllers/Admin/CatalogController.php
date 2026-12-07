@@ -9,6 +9,7 @@ use App\Models\WheelPrize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Rules\SafeSvg;
 use App\Services\AdminLogService;
 use Inertia\Inertia;
@@ -20,6 +21,8 @@ class CatalogController extends Controller
 
     private const SLOTS = ['hat', 'glasses', 'collar', 'shirt'];
 
+    private const SPRITE_TYPES = ['kitten', 'cat', 'matted_cat', 'hamster', 'dog', 'adm_ham_egp'];
+
     public function index(): Response
     {
         return Inertia::render('Admin/Catalog', [
@@ -29,6 +32,9 @@ class CatalogController extends Controller
             'rarities' => self::RARITIES,
             'slots' => self::SLOTS,
             'wheels' => ['main', 'skins'],
+            'spriteTypes' => collect(self::SPRITE_TYPES)
+                ->map(fn (string $value): array => ['value' => $value, 'label' => $value === 'adm_ham_egp' ? 'AA24' : $value])
+                ->values(),
         ]);
     }
 
@@ -36,10 +42,10 @@ class CatalogController extends Controller
     {
         $data = $request->validate([
             'slug' => ['required', 'string', 'max:64', 'alpha_dash', Rule::unique('pet_species', 'slug')],
-            'name' => ['required', 'string', 'max:128'],
+            'name' => ['required', 'string', 'max:128', Rule::unique('pet_species', 'name')],
             'rarity' => ['required', Rule::in(self::RARITIES)],
             'description' => ['nullable', 'string', 'max:255'],
-            'sprite_type' => ['required', 'string', 'max:32'],
+            'sprite_type' => ['required', Rule::in(self::SPRITE_TYPES)],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
         ]);
@@ -59,10 +65,10 @@ class CatalogController extends Controller
     {
         $data = $request->validate([
             'slug' => ['required', 'string', 'max:64', 'alpha_dash', Rule::unique('pet_species', 'slug')->ignore($species->id)],
-            'name' => ['required', 'string', 'max:128'],
+            'name' => ['required', 'string', 'max:128', Rule::unique('pet_species', 'name')->ignore($species->id)],
             'rarity' => ['required', Rule::in(self::RARITIES)],
             'description' => ['nullable', 'string', 'max:255'],
-            'sprite_type' => ['required', 'string', 'max:32'],
+            'sprite_type' => ['required', Rule::in(self::SPRITE_TYPES)],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
         ]);
@@ -86,7 +92,7 @@ class CatalogController extends Controller
     public function storeSkin(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:128'],
+            'name' => ['required', 'string', 'max:128', Rule::unique('pet_skins', 'name')->where('type', (string) $request->input('type'))],
             'type' => ['required', Rule::in(self::SLOTS)],
             'rarity' => ['required', Rule::in(self::RARITIES)],
             'svg_content' => ['nullable', 'string', 'max:20000', new SafeSvg()],
@@ -109,7 +115,7 @@ class CatalogController extends Controller
     public function updateSkin(Request $request, PetSkin $skin): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:128'],
+            'name' => ['required', 'string', 'max:128', Rule::unique('pet_skins', 'name')->where('type', (string) $request->input('type'))->ignore($skin->id)],
             'type' => ['required', Rule::in(self::SLOTS)],
             'rarity' => ['required', Rule::in(self::RARITIES)],
             'svg_content' => ['nullable', 'string', 'max:20000'],
@@ -146,6 +152,41 @@ class CatalogController extends Controller
             'amount' => ['nullable', 'integer', 'min:0'],
             'weight' => ['required', 'integer', 'min:0', 'max:1000'],
         ]);
+
+        $type = $data['prize_type'];
+        $prizeId = $data['prize_id'] ?? null;
+
+        if (in_array($type, ['pet', 'skin'], true)) {
+            if ($prizeId === null) {
+                throw ValidationException::withMessages(['prize_id' => 'Для этого приза нужен ID модели.']);
+            }
+
+            $exists = $type === 'pet'
+                ? PetSpecies::query()->whereKey($prizeId)->exists()
+                : PetSkin::query()->whereKey($prizeId)->exists();
+
+            if (! $exists) {
+                throw ValidationException::withMessages(['prize_id' => 'Модель с таким ID не найдена в каталоге.']);
+            }
+
+            if ($type === 'pet' && PetSpecies::query()->whereKey($prizeId)->where('is_admin_only', true)->exists()) {
+                throw ValidationException::withMessages(['prize_id' => 'Админ-модель нельзя добавлять в колесо.']);
+            }
+
+            $duplicate = WheelPrize::query()
+                ->where('wheel_slug', $data['wheel_slug'])
+                ->where('prize_type', $type)
+                ->where('prize_id', $prizeId)
+                ->exists();
+
+            if ($duplicate) {
+                throw ValidationException::withMessages(['prize_id' => 'Этот ID уже добавлен в это колесо.']);
+            }
+        }
+
+        if (in_array($type, ['currency', 'food'], true) && (int) ($data['amount'] ?? 0) < 1) {
+            throw ValidationException::withMessages(['amount' => 'Укажите количество больше нуля.']);
+        }
 
         WheelPrize::create($data + ['is_active' => true]);
 

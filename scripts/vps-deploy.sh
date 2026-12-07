@@ -101,7 +101,10 @@ fi
 echo "== Database =="
 php artisan migrate --force --seed
 
-if ! mysql --protocol=socket -uroot -N -e "SELECT 1 FROM $DB_NAME.users WHERE email='admin@sqlgochi.local' LIMIT 1;" 2>/dev/null | grep -q 1; then
+ADMIN_EMAIL="$(grep '^ADMIN_EMAIL=' "$CREDS" 2>/dev/null | cut -d= -f2- || true)"
+ADMIN_EMAIL="${ADMIN_EMAIL:-admin@sqlgochi.local}"
+
+if ! mysql --protocol=socket -uroot -N -e "SELECT 1 FROM $DB_NAME.users WHERE role='admin' LIMIT 1;" 2>/dev/null | grep -q 1; then
     # shellcheck disable=SC1090
     source "$CREDS"
     php artisan admin:create "$ADMIN_EMAIL" --name="Administrator" --password="$ADMIN_PASSWORD"

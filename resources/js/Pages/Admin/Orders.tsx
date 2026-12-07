@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import GameLayout from '../../Layouts/GameLayout';
+import NumericInput from '../../Components/NumericInput';
 import type { SharedProps } from '../../types';
 
 interface AdminOrder {
@@ -152,6 +153,12 @@ export default function AdminOrders({ orders }: { orders: AdminOrder[] }) {
                 </div>
             )}
 
+            {Object.keys(errors).length > 0 && (
+                <div className="mb-4 rounded-xl border border-[#c98f87]/35 bg-[#c98f87]/[0.10] px-4 py-3 text-sm text-rose-200">
+                    {Object.values(errors).map((error) => <p key={error}>{error}</p>)}
+                </div>
+            )}
+
             <button type="button" onClick={openCreate} className="btn-primary mb-4 px-4 py-2 text-xs">
                 Добавить заказ
             </button>
@@ -264,11 +271,12 @@ export default function AdminOrders({ orders }: { orders: AdminOrder[] }) {
                             <div className="grid gap-3 sm:grid-cols-3">
                                 <label className="block">
                                     <span className="field-label">Награда, ¥</span>
-                                    <input
-                                        type="number"
+                                    <NumericInput
                                         className="field-input"
-                                        value={form.reward}
-                                        onChange={(event) => setForm({ ...form, reward: event.target.value })}
+                                        value={String(form.reward)}
+                                        onValueChange={(value) => setForm({ ...form, reward: value })}
+                                        min={1}
+                                        max={1000000}
                                     />
                                 </label>
                                 <label className="block">

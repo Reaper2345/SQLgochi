@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminLog;
 use App\Models\PetSkin;
+use App\Models\PetSpecies;
 use App\Models\User;
 use App\Services\AdminLogService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -101,13 +103,25 @@ class AdminController extends Controller
             'petTypes' => collect(self::PET_LABELS)
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
                 ->values(),
+            'species' => PetSpecies::query()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'sprite_type', 'rarity', 'is_admin_only'])
+                ->map(fn (PetSpecies $species): array => [
+                    'id' => $species->id,
+                    'name' => $species->name,
+                    'sprite_type' => $species->sprite_type,
+                    'rarity' => $species->rarity,
+                    'is_admin_only' => (bool) $species->is_admin_only,
+                ])
+                ->values(),
         ]);
     }
 
     public function giveMoney(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:-100000', 'max:100000', 'not_in:0'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:-100000', 'max:100000', 'not_in:0'],
         ], [
             'amount.not_in' => 'Сумма не может быть нулевой.',
         ]);
@@ -149,23 +163,44 @@ class AdminController extends Controller
     public function givePet(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'type' => ['required', 'string', 'in:'.implode(',', self::PET_TYPES)],
+            'species_id' => ['nullable', 'integer', 'exists:pet_species,id'],
+            'type' => ['nullable', 'string', 'in:'.implode(',', self::PET_TYPES)],
             'name' => ['nullable', 'string', 'max:60'],
         ]);
 
+        if (empty($data['species_id']) && empty($data['type'])) {
+            throw ValidationException::withMessages([
+                'species_id' => 'Выберите модель питомца из каталога.',
+            ]);
+        }
+
+        $species = isset($data['species_id'])
+            ? PetSpecies::query()->find((int) $data['species_id'])
+            : null;
+
+        if ($species === null && isset($data['type'])) {
+            $species = PetSpecies::query()
+                ->where('sprite_type', $data['type'])
+                ->where('is_admin_only', true)
+                ->first();
+        }
+
+        $type = $species?->sprite_type ?? $data['type'];
+
+        if (! in_array($type, self::PET_TYPES, true)) {
+            throw ValidationException::withMessages([
+                'species_id' => 'Эта модель питомца не поддерживается игрой.',
+            ]);
+        }
+
         $hasActivePet = $user->pet()->exists();
         $count = $user->pets()->count();
-        $name = $data['name'] ?? null;
-
-        $adminSpecies = \App\Models\PetSpecies::query()
-            ->where('sprite_type', $data['type'])
-            ->where('is_admin_only', true)
-            ->first();
+        $name = isset($data['name']) && trim($data['name']) !== '' ? trim($data['name']) : null;
 
         $pet = $user->pets()->create([
-            'species_id' => $adminSpecies?->id,
-            'type' => $data['type'],
-            'name' => ($name !== null && $name !== '') ? $name : (self::PET_LABELS[$data['type']].' '.($count + 1)),
+            'species_id' => $species?->id,
+            'type' => $type,
+            'name' => $name ?? (($species?->name ?? self::PET_LABELS[$type]).' '.($count + 1)),
             'hunger' => 60,
             'happiness' => 60,
             'level' => 1,

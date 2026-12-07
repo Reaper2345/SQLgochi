@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import GameLayout from '../Layouts/GameLayout';
+import NumericInput from '../Components/NumericInput';
 import type { SharedProps } from '../types';
 import { formatYuan } from '../lib/utils';
 import { itemTypeLabel, localizeSubtitle, rarityLabel } from '../lib/translations';
@@ -275,13 +276,12 @@ export default function Auction({ lots, myLots, sellable, balance }: AuctionProp
                                     ) : (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <div className="min-w-0 flex-1">
-                                                <input
-                                                    type="number"
+                                                <NumericInput
                                                     min={lot.min_next_bid}
-                                                    step="1"
+                                                    step={1}
                                                     value={bids[lot.id] ?? String(lot.min_next_bid)}
-                                                    onChange={(event) =>
-                                                        setBids((current) => ({ ...current, [lot.id]: event.target.value }))
+                                                    onValueChange={(value) =>
+                                                        setBids((current) => ({ ...current, [lot.id]: value }))
                                                     }
                                                     className="field-input py-1.5 text-xs"
                                                     aria-label={`Ставка для ${lot.name}`}
@@ -349,14 +349,13 @@ export default function Auction({ lots, myLots, sellable, balance }: AuctionProp
                                     <label htmlFor="lot-price" className="field-label">
                                         Стартовая цена, ¥
                                     </label>
-                                    <input
+                                    <NumericInput
                                         id="lot-price"
-                                        type="number"
                                         min={minStart}
-                                        step="1"
+                                        step={1}
                                         max={maxPrice}
-                                value={price}
-                                        onChange={(event) => setPrice(event.target.value)}
+                                        value={price}
+                                        onValueChange={setPrice}
                                         className="field-input"
                                     />
                                 </div>

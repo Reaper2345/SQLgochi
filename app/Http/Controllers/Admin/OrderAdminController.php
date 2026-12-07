@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\AdminLogService;
+use App\Services\SchemaStructureValidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -99,10 +100,10 @@ class OrderAdminController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'description' => ['required', 'string', 'max:3000'],
-            'reward' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'reward' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:1000000'],
             'difficulty' => ['required', Rule::in(['easy', 'hard'])],
             'status' => ['sometimes', Rule::in(['pending', 'in_progress', 'ready_for_queries', 'completed', 'failed'])],
-            'target_schema' => ['required', 'string'],
+            'target_schema' => ['required', 'string', 'max:200000'],
             'trap_blocks' => ['nullable', 'string'],
         ], [
             'title.required' => 'Укажите название заказа.',
@@ -118,6 +119,14 @@ class OrderAdminController extends Controller
             ]);
         }
 
+        $structureErrors = app(SchemaStructureValidator::class)->validateTargetSchema($schema);
+
+        if ($structureErrors !== []) {
+            throw ValidationException::withMessages([
+                'target_schema' => implode(' • ', $structureErrors),
+            ]);
+        }
+
         $traps = [];
 
         if (! empty($data['trap_blocks'])) {
@@ -127,6 +136,32 @@ class OrderAdminController extends Controller
                 throw ValidationException::withMessages([
                     'trap_blocks' => 'Ловушки должны быть JSON-массивом.',
                 ]);
+            }
+
+            $trapIds = [];
+
+            foreach ($traps as $index => $trap) {
+                if (! is_array($trap)) {
+                    throw ValidationException::withMessages([
+                        'trap_blocks' => "Ловушка #{$index}: ожидался объект.",
+                    ]);
+                }
+
+                $trapId = trim((string) ($trap['id'] ?? ''));
+
+                if ($trapId === '') {
+                    throw ValidationException::withMessages([
+                        'trap_blocks' => "Ловушка #{$index}: не указан ID.",
+                    ]);
+                }
+
+                if (isset($trapIds[$trapId])) {
+                    throw ValidationException::withMessages([
+                        'trap_blocks' => "Дубликат ID ловушки: {$trapId}",
+                    ]);
+                }
+
+                $trapIds[$trapId] = true;
             }
         }
 

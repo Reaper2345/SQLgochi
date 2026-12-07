@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import CatalogTable from '../../Components/Admin/CatalogTable';
+import NumericInput, { sanitizeNumericInput } from '../../Components/NumericInput';
 import type { CatalogColumn } from '../../Components/Admin/CatalogTable';
 import GameLayout from '../../Layouts/GameLayout';
 import { RARITY_BADGE_CLASSES, rarityOf } from '../../lib/rarity';
@@ -42,6 +43,7 @@ interface CatalogProps {
     rarities: string[];
     slots: string[];
     wheels: string[];
+    spriteTypes: Array<{ value: string; label: string }>;
 }
 
 type Tab = 'species' | 'skins' | 'prizes';
@@ -54,7 +56,7 @@ const rarityBadge = (rarity: string) => (
     </span>
 );
 
-export default function Catalog({ species, skins, prizes, rarities, slots, wheels }: CatalogProps) {
+export default function Catalog({ species, skins, prizes, rarities, slots, wheels, spriteTypes }: CatalogProps) {
     const [tab, setTab] = useState<Tab>('species');
     const [editing, setEditing] = useState<SpeciesRow | SkinRow | null>(null);
     const [creating, setCreating] = useState(false);
@@ -173,9 +175,14 @@ export default function Catalog({ species, skins, prizes, rarities, slots, wheel
             render: (row) => (
                 <input
                     defaultValue={row.weight}
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     min={0}
                     className="field-input h-8 w-20 text-xs"
+                    onInput={(event) => {
+                        event.currentTarget.value = sanitizeNumericInput(event.currentTarget.value);
+                    }}
                     onBlur={(event) => {
                         const weight = Number(event.target.value);
                         if (weight !== row.weight) {
@@ -284,9 +291,9 @@ export default function Catalog({ species, skins, prizes, rarities, slots, wheel
                         <select className="field-input h-9 w-32 text-xs" value={form.prize_type ?? 'skin'} onChange={(e) => setForm({ ...form, prize_type: e.target.value })}>
                             {['pet', 'skin', 'currency', 'food'].map((type) => <option key={type} value={type}>{type}</option>)}
                         </select>
-                        <input className="field-input h-9 w-24 text-xs" placeholder="prize_id" value={form.prize_id ?? ''} onChange={(e) => setForm({ ...form, prize_id: e.target.value })} />
-                        <input className="field-input h-9 w-24 text-xs" placeholder="amount" value={form.amount ?? ''} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-                        <input className="field-input h-9 w-24 text-xs" placeholder="weight" value={form.weight ?? '10'} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+                        <NumericInput className="field-input h-9 w-24 text-xs" placeholder="prize_id" value={form.prize_id ?? ''} onValueChange={(value) => setForm({ ...form, prize_id: value })} />
+                        <NumericInput className="field-input h-9 w-24 text-xs" placeholder="amount" value={form.amount ?? ''} onValueChange={(value) => setForm({ ...form, amount: value })} />
+                        <NumericInput className="field-input h-9 w-24 text-xs" placeholder="weight" value={form.weight ?? '10'} onValueChange={(value) => setForm({ ...form, weight: value })} />
                         <button type="submit" className="btn-primary px-4 py-2 text-xs">Добавить приз</button>
                     </form>
 
@@ -314,9 +321,11 @@ export default function Catalog({ species, skins, prizes, rarities, slots, wheel
                                     <select className="field-input text-sm" value={form.rarity} onChange={(e) => setForm({ ...form, rarity: e.target.value })}>
                                         {rarities.map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
                                     </select>
-                                    <input className="field-input text-sm" placeholder="sprite_type" value={form.sprite_type ?? ''} onChange={(e) => setForm({ ...form, sprite_type: e.target.value })} />
+                                    <select className="field-input text-sm" value={form.sprite_type ?? 'kitten'} onChange={(e) => setForm({ ...form, sprite_type: e.target.value })}>
+                                        {spriteTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                                    </select>
                                     <input className="field-input text-sm" placeholder="Описание" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-                                    <input className="field-input text-sm" placeholder="sort_order" value={form.sort_order ?? '0'} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} />
+                                    <NumericInput className="field-input text-sm" placeholder="sort_order" value={form.sort_order ?? '0'} onValueChange={(value) => setForm({ ...form, sort_order: value })} />
                                     <label className="flex items-center gap-2 text-xs text-barber-muted">
                                         <input type="checkbox" checked={form.is_active === '1'} onChange={(e) => setForm({ ...form, is_active: e.target.checked ? '1' : '0' })} />
                                         Активен

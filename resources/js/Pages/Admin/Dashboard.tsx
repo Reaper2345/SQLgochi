@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import GameLayout from '../../Layouts/GameLayout';
+import NumericInput from '../../Components/NumericInput';
 import { formatYuan, initials } from '../../lib/utils';
 
 interface BanLog {
@@ -31,6 +32,14 @@ interface PetTypeOption {
     label: string;
 }
 
+interface PetSpeciesOption {
+    id: number;
+    name: string;
+    sprite_type: string;
+    rarity: string;
+    is_admin_only: boolean;
+}
+
 interface SkinOption {
     id: number;
     name: string;
@@ -47,6 +56,7 @@ interface PaginatedUsers {
 interface AdminProps {
     users: PaginatedUsers;
     petTypes: PetTypeOption[];
+    species: PetSpeciesOption[];
     filters: { q: string };
     sorts: { sort: string; dir: 'asc' | 'desc' };
     skins: SkinOption[];
@@ -62,14 +72,17 @@ function decodePaginationLabel(label: string): string {
 function UserRow({
     user,
     petTypes,
+    species,
     onOpen,
 }: {
     user: AdminUser;
     petTypes: PetTypeOption[];
+    species: PetSpeciesOption[];
     onOpen: () => void;
 }) {
     const [amount, setAmount] = useState('');
     const [petType, setPetType] = useState(petTypes[0]?.value ?? 'kitten');
+    const [speciesId, setSpeciesId] = useState(String(species[0]?.id ?? ''));
 
     const giveMoney = () => {
         if (!amount) {
@@ -86,7 +99,7 @@ function UserRow({
     const givePet = () =>
         router.post(
             `/admin/users/${user.id}/pet`,
-            { type: petType },
+            speciesId !== '' ? { species_id: Number(speciesId) } : { type: petType },
             { preserveScroll: true },
         );
 
@@ -149,10 +162,11 @@ function UserRow({
 
             <td className="px-4 py-3">
                 <div className="flex items-center gap-1.5">
-                    <input
+                    <NumericInput
                         value={amount}
-                        onChange={(event) => setAmount(event.target.value)}
-                        type="number"
+                        onValueChange={setAmount}
+                        allowNegative
+                        allowDecimal
                         placeholder="±¥"
                         aria-label={`Сумма для ${user.name}`}
                         className="min-h-[34px] w-20 rounded-lg border border-white/10 bg-ink-950/70 px-2 py-1.5 font-sans text-[12px] text-slate-200 outline-none focus:border-[#c9a961]/40"
@@ -169,18 +183,33 @@ function UserRow({
 
             <td className="px-4 py-3">
                 <div className="flex items-center gap-1.5">
-                    <select
-                        value={petType}
-                        onChange={(event) => setPetType(event.target.value)}
-                        aria-label={`Тип питомца для ${user.name}`}
-                        className="min-h-[34px] rounded-lg border border-white/10 bg-ink-950/70 px-2 py-1.5 font-sans text-[12px] text-slate-200 outline-none focus:border-[#c9a961]/40"
-                    >
-                        {petTypes.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                    {species.length > 0 ? (
+                        <select
+                            value={speciesId}
+                            onChange={(event) => setSpeciesId(event.target.value)}
+                            aria-label={`Модель питомца для ${user.name}`}
+                            className="min-h-[34px] max-w-[190px] rounded-lg border border-white/10 bg-ink-950/70 px-2 py-1.5 font-sans text-[12px] text-slate-200 outline-none focus:border-[#c9a961]/40"
+                        >
+                            {species.map((option) => (
+                                <option key={option.id} value={option.id}>
+                                    {option.name} · {option.rarity}{option.is_admin_only ? ' · admin' : ''}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <select
+                            value={petType}
+                            onChange={(event) => setPetType(event.target.value)}
+                            aria-label={`Тип питомца для ${user.name}`}
+                            className="min-h-[34px] rounded-lg border border-white/10 bg-ink-950/70 px-2 py-1.5 font-sans text-[12px] text-slate-200 outline-none focus:border-[#c9a961]/40"
+                        >
+                            {petTypes.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                     <button
                         type="button"
                         onClick={givePet}
@@ -468,7 +497,7 @@ function UserModal({
     );
 }
 
-export default function AdminDashboard({ users, petTypes, filters, sorts, skins }: AdminProps) {
+export default function AdminDashboard({ users, petTypes, species, filters, sorts, skins }: AdminProps) {
     const [selected, setSelected] = useState<AdminUser | null>(null);
     const [search, setSearch] = useState(filters.q ?? '');
 
@@ -573,6 +602,7 @@ export default function AdminDashboard({ users, petTypes, filters, sorts, skins 
                                     key={user.id}
                                     user={user}
                                     petTypes={petTypes}
+                                    species={species}
                                     onOpen={() => setSelected(user)}
                                 />
                             ))}

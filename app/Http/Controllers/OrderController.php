@@ -7,6 +7,7 @@ use App\Services\DailyOrderService;
 use App\Services\DailyTaskService;
 use App\Services\SkillService;
 use App\Services\SandboxService;
+use App\Services\SchemaStructureValidator;
 use App\Services\SchemaValidatorService;
 use App\Services\SqlGuardService;
 use Illuminate\Http\JsonResponse;

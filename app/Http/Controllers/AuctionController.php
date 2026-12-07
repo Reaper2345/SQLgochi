@@ -102,7 +102,7 @@ class AuctionController extends Controller
         $data = $request->validate([
             'item_type' => ['required', 'string', 'in:pet,skin'],
             'item_id' => ['required', 'integer', 'min:1'],
-            'price' => ['required', 'numeric', 'min:100', 'max:1000000'],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:100', 'max:1000000'],
         ], [
             'price.min' => 'Стартовая цена не меньше 100 ¥.',
         ]);
@@ -203,7 +203,7 @@ class AuctionController extends Controller
     public function bid(Request $request, AuctionLot $lot): RedirectResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1', 'max:2000000'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:2000000'],
         ], [
             'amount.required' => 'Введите сумму ставки.',
         ]);

@@ -288,6 +288,24 @@ class OrderController extends Controller
                     ->with('error', 'Sandbox РЅРµ СЃРѕР·РґР°РЅ.');
             }
 
+            $stillOpen = Order::query()
+                ->whereKey($order->id)
+                ->where('is_competitive', true)
+                ->where('status', 'pending')
+                ->whereNull('user_id')
+                ->where('expires_at', '>', now())
+                ->exists();
+
+            if (! $stillOpen) {
+                try {
+                    $sandbox->drop($sandboxSchema);
+                } catch (\Throwable) {
+                    // Best-effort cleanup of a race-losing sandbox.
+                }
+
+                return back()->with('error', 'Срочный заказ уже закрыт или истёк.');
+            }
+
             OrderAttempt::updateOrCreate(
                 ['order_id' => $order->id, 'user_id' => $user->id],
                 [

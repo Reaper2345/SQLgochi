@@ -59,6 +59,12 @@ class SqlGuardService
             return 'Пустой запрос.';
         }
 
+        // MySQL executable comments (`/*! ... */`) are executed by the server,
+        // so stripping them for keyword checks would create a bypass.
+        if (preg_match('/\/\*!/', $sql) === 1) {
+            return self::BLOCKED_MESSAGE;
+        }
+
         $stripped = $this->stripComments($sql);
 
         if ($stripped === '') {

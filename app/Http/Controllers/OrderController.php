@@ -114,17 +114,29 @@ class OrderController extends Controller
         Order $order,
         SchemaValidatorService $validator,
     ): JsonResponse {
+        $user = $request->user();
+
+        abort_if(
+            $order->user_id !== null && $order->user_id !== $user?->id && $user?->role !== 'admin',
+            403,
+            'Этот заказ выполняет другой архитектор.',
+        );
+
         $validated = $request->validate([
             'schema' => ['required', 'array'],
             'schema.nodes' => ['present', 'array', 'max:64'],
             'schema.edges' => ['present', 'array', 'max:128'],
         ]);
 
-        $result = $validator->validate(
-            $validated['schema'],
-            $order->target_schema ?? [],
-            $order->trap_blocks ?? [],
-        );
+        $structureErrors = app(SchemaStructureValidator::class)->validateUserSchema($validated['schema']);
+
+        $result = $structureErrors !== []
+            ? $structureErrors
+            : $validator->validate(
+                $validated['schema'],
+                $order->target_schema ?? [],
+                $order->trap_blocks ?? [],
+            );
 
         return response()->json([
             'valid' => $result === true,
@@ -172,6 +184,14 @@ class OrderController extends Controller
             return back()->with('error', 'Этот заказ уже выполняет другой архитектор.');
         }
 
+        $structureErrors = app(SchemaStructureValidator::class)->validateUserSchema($validated['schema']);
+
+        if ($structureErrors !== []) {
+            return back()
+                ->withErrors(['schema' => implode(' • ', $structureErrors)])
+                ->with('error', 'Схема не прошла проверку структуры.');
+        }
+
         $nodeIds = array_column($validated['schema']['nodes'], 'id');
 
         Validator::make($validated, [
@@ -211,7 +231,7 @@ class OrderController extends Controller
 
         try {
             $sandboxSchema = $sandbox->provision($request->user(), $order, $schema);
-        } catch (PDOException $exception) {
+        } catch (PDOException|\RuntimeException $exception) {
             return back()
                 ->withErrors(['schema' => 'Не удалось создать sandbox: '.$exception->getMessage()])
                 ->with('error', 'Sandbox не создан.');
@@ -401,6 +421,8 @@ class OrderController extends Controller
                 ]);
             }
         }
+
+        app(DailyTaskService::class)->complete($request->user(), 'order');
 
         return redirect()
             ->route('dashboard')

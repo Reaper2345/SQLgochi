@@ -289,7 +289,7 @@ export default function Catalog({ species, skins, prizes, rarities, slots, wheel
                             {wheels.map((wheel) => <option key={wheel} value={wheel}>{wheel}</option>)}
                         </select>
                         <select className="field-input h-9 w-32 text-xs" value={form.prize_type ?? 'skin'} onChange={(e) => setForm({ ...form, prize_type: e.target.value })}>
-                            {['pet', 'skin', 'currency', 'food'].map((type) => <option key={type} value={type}>{type}</option>)}
+                            {['skin'].map((type) => <option key={type} value={type}>{type}</option>)}
                         </select>
                         <NumericInput className="field-input h-9 w-24 text-xs" placeholder="prize_id" value={form.prize_id ?? ''} onValueChange={(value) => setForm({ ...form, prize_id: value })} />
                         <NumericInput className="field-input h-9 w-24 text-xs" placeholder="amount" value={form.amount ?? ''} onValueChange={(value) => setForm({ ...form, amount: value })} />

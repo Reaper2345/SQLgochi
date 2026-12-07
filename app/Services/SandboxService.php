@@ -138,8 +138,19 @@ class SandboxService
             PDO::ATTR_TIMEOUT => 5,
         ]);
 
-        // A runaway SELECT must not hang the request.
-        $pdo->exec('SET SESSION MAX_EXECUTION_TIME=4000');
+        // MySQL calls it MAX_EXECUTION_TIME, MariaDB calls it
+        // max_statement_time. The VPS runs MariaDB, so fall back gracefully
+        // instead of breaking every sandbox query with an unknown variable.
+        try {
+            $pdo->exec('SET SESSION MAX_EXECUTION_TIME=4000');
+        } catch (\PDOException) {
+            try {
+                $pdo->exec('SET SESSION max_statement_time=4');
+            } catch (\PDOException) {
+                // The server does not support a statement timeout; queries are
+                // still limited by the guarded SQL allow-list.
+            }
+        }
 
         return $pdo;
     }

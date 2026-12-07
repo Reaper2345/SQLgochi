@@ -128,6 +128,10 @@ class AdminController extends Controller
 
         $amount = (float) $data['amount'];
 
+        if ($amount === 0.0) {
+            return back()->with('error', 'Сумма не может быть нулевой.');
+        }
+
         $result = DB::transaction(function () use ($user, $amount): bool {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
 

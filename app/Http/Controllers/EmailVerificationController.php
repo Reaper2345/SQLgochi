@@ -29,6 +29,10 @@ class EmailVerificationController extends Controller
             return redirect()->route('login');
         }
 
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('dashboard')->with('success', 'Почта уже подтверждена.');
+        }
+
         if (! $codes->verify($user, $data['code'])) {
             throw ValidationException::withMessages([
                 'code' => 'Неверный код. Проверьте письмо и попробуйте снова.',
@@ -49,6 +53,10 @@ class EmailVerificationController extends Controller
 
         if ($user === null) {
             return redirect()->route('login');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('dashboard')->with('success', 'Почта уже подтверждена.');
         }
 
         if (! AllowedEmailDomain::allows((string) $user->email)) {

@@ -29,10 +29,13 @@ class EmailVerificationService
 
         $user->forceFill([
             'verification_code' => $code,
-            'email_verified_at' => null,
         ])->save();
 
         Cache::put(self::CACHE_PREFIX.$user->id, now()->timestamp, self::COOLDOWN_SECONDS);
+
+        // A fresh code starts a fresh attempt window. Otherwise five old typos
+        // would lock the account out of the newly issued code.
+        Cache::forget(self::ATTEMPTS_PREFIX.$user->id);
 
         // Locally we never hit the SMTP server: the full HTML lands in the log,
         // which also keeps registration immune to mailbox rejections. Real
@@ -59,6 +62,10 @@ class EmailVerificationService
      */
     public function verify(User $user, string $code): bool
     {
+        if ($user->hasVerifiedEmail()) {
+            return true;
+        }
+
         $attemptsKey = self::ATTEMPTS_PREFIX.$user->id;
 
         if ((int) Cache::get($attemptsKey, 0) >= self::MAX_ATTEMPTS) {

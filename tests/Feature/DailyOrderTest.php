@@ -75,7 +75,9 @@ class DailyOrderTest extends TestCase
             ->post("/orders/{$order->id}/complete")
             ->assertRedirect(route('dashboard'));
 
-        $this->assertSame(1000.0 + 1000.0 * $expectedBonus / 100, (float) $user->fresh()->balance);
+        $taskReward = (float) config('economy.daily_tasks.order.reward', 0);
+
+        $this->assertSame(1000.0 + 1000.0 * $expectedBonus / 100 + $taskReward, (float) $user->fresh()->balance);
         $this->assertSame('completed', $order->fresh()->status);
     }
 }

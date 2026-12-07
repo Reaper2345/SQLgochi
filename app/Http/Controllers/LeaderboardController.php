@@ -13,6 +13,7 @@ class LeaderboardController extends Controller
     public function __invoke(Request $request, SeasonService $season): Response
     {
         $leaders = User::query()
+            ->where('is_banned', false)
             ->orderByDesc('balance')
             ->limit(5)
             ->get(['id', 'name', 'avatar_path', 'balance'])

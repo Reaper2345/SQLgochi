@@ -36,8 +36,8 @@ class SkinWheelController extends Controller
             'cost' => $wheel->costFor($user),
             'balance' => (float) $user->balance,
             'pity' => [
-                'remaining' => max(0, (int) config('economy.wheel_pity.skins', 10) - (int) $user->skins_wheel_pity),
-                'threshold' => (int) config('economy.wheel_pity.skins', 10),
+                'remaining' => max(0, $wheel->pityThreshold($user) - (int) $user->skins_wheel_pity),
+                'threshold' => $wheel->pityThreshold($user),
             ],
         ]);
     }

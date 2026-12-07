@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Macro;
+use App\Services\PetCareService;
 use App\Services\PetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,6 +78,8 @@ class MacroController extends Controller
         if ($pet === null) {
             return back()->with('error', 'У вас нет активного питомца.');
         }
+
+        app(PetCareService::class)->decay($pet);
 
         $action = in_array($macro->sql_query, PetService::ACTIONS, true) ? $macro->sql_query : 'feed';
         $result = $this->pets->apply($pet, $action, 'good');

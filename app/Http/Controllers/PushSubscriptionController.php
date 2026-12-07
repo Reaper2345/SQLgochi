@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PushSubscription;
 use App\Rules\SafePushEndpoint;
 use App\Services\PushService;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,17 @@ class PushSubscriptionController extends Controller
             'content_encoding' => ['nullable', 'string', 'in:aesgcm,aes128gcm'],
         ]);
 
-        $request->user()->pushSubscriptions()->updateOrCreate(
+        $user = $request->user();
+
+        // The browser subscription belongs to the account that is signed in now.
+        // Reassigning it prevents a previous account from receiving the new
+        // account's push notifications on a shared browser profile.
+        PushSubscription::query()
+            ->where('endpoint', $data['endpoint'])
+            ->where('user_id', '!=', $user->id)
+            ->delete();
+
+        $user->pushSubscriptions()->updateOrCreate(
             ['endpoint' => $data['endpoint']],
             [
                 'public_key' => $data['public_key'],

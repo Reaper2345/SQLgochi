@@ -6,6 +6,7 @@ use App\Models\PetSpecies;
 use App\Models\User;
 use App\Models\WheelSpin;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * The Wheel of Fortune: costs Yuan, awards one weighted prize.
@@ -38,6 +39,16 @@ class WheelService
     public function cost(): int
     {
         return (int) config('wheel.cost', 100);
+    }
+
+    /** Effective pity threshold after the player's pity_boost skill. */
+    public function pityThreshold(User $user): int
+    {
+        return max(
+            3,
+            (int) config('economy.wheel_pity.main', 12)
+                - (int) app(SkillService::class)->effect($user, 'pity_boost'),
+        );
     }
 
     /**
@@ -87,7 +98,7 @@ class WheelService
             ['index' => $index, 'segment' => $segment] = $this->roll();
 
             // Pity: после N прокруток без питомца выдаём его гарантированно.
-            $threshold = max(3, (int) config('economy.wheel_pity.main', 12) - (int) app(SkillService::class)->effect($locked, 'pity_boost'));
+            $threshold = $this->pityThreshold($locked);
             $pity = (int) $locked->wheel_pity + 1;
 
             if ($pity >= $threshold) {
@@ -191,7 +202,7 @@ class WheelService
                 $pet = $user->pets()->create([
                     'species_id' => $species->id,
                     'type' => $species->sprite_type,
-                    'name' => $species->name.' '.($owned + 2),
+                    'name' => $species->name.' '.($owned + 1),
                     'hunger' => 60,
                     'happiness' => 60,
                     'level' => 1,

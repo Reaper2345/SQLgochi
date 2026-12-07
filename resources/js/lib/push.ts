@@ -55,6 +55,12 @@ export async function subscribeToPush(publicKey: string): Promise<string | null>
             keys?: { p256dh?: string; auth?: string };
         };
 
+        const supportedEncodings = (globalThis.PushManager as unknown as {
+            supportedContentEncodings?: string[];
+        })?.supportedContentEncodings;
+
+        const contentEncoding = supportedEncodings?.includes('aes128gcm') ? 'aes128gcm' : 'aesgcm';
+
         const response = await fetch('/push/subscribe', {
             method: 'POST',
             credentials: 'same-origin',
@@ -67,7 +73,7 @@ export async function subscribeToPush(publicKey: string): Promise<string | null>
                 endpoint: json.endpoint,
                 public_key: json.keys?.p256dh,
                 auth_token: json.keys?.auth,
-                content_encoding: 'aesgcm',
+                content_encoding: contentEncoding,
             }),
         });
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Pet;
+use App\Models\PetSkin;
 use App\Models\PetSpecies;
 use App\Models\User;
 use App\Services\SchemaStructureValidator;
@@ -81,12 +82,18 @@ class AdminValidationTest extends TestCase
     public function test_wheel_prize_rejects_duplicate_and_missing_model_ids(): void
     {
         $admin = $this->admin();
-        $species = $this->species();
+        $skin = PetSkin::create([
+            'name' => 'Validation skin '.uniqid(),
+            'type' => 'hat',
+            'layer_type' => 'hat',
+            'rarity' => 'common',
+            'image_path' => 'skins/validation.svg',
+        ]);
 
         $payload = [
-            'wheel_slug' => 'main',
-            'prize_type' => 'pet',
-            'prize_id' => $species->id,
+            'wheel_slug' => 'skins',
+            'prize_type' => 'skin',
+            'prize_id' => $skin->id,
             'weight' => 5,
         ];
 

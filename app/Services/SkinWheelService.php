@@ -31,6 +31,16 @@ class SkinWheelService
         return (int) config('wheel.skins_cost', 150);
     }
 
+    /** Effective pity threshold after the player's pity_boost skill. */
+    public function pityThreshold(User $user): int
+    {
+        return max(
+            3,
+            (int) config('economy.wheel_pity.skins', 10)
+                - (int) app(SkillService::class)->effect($user, 'pity_boost'),
+        );
+    }
+
     /**
      * @return Collection<int, WheelPrize>
      */
@@ -70,7 +80,7 @@ class SkinWheelService
                 throw new RuntimeException('Приз колеса ссылается на несуществующий скин.');
             }
 
-            $threshold = max(3, (int) config('economy.wheel_pity.skins', 10) - (int) app(SkillService::class)->effect($locked, 'pity_boost'));
+            $threshold = $this->pityThreshold($locked);
             $pity = (int) $locked->skins_wheel_pity + 1;
 
             if ($pity >= $threshold) {

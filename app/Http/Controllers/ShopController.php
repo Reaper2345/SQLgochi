@@ -112,7 +112,7 @@ class ShopController extends Controller
             return $locked->pets()->create([
                 'species_id' => $species->id,
                 'type' => $species->sprite_type,
-                'name' => $species->name.' '.($owned + 2),
+                'name' => $species->name.' '.($owned + 1),
                 'hunger' => 70,
                 'happiness' => 70,
                 'level' => 1,

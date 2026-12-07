@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\AdminLogService;
+use App\Services\SandboxService;
 use App\Services\SchemaStructureValidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,6 +59,10 @@ class OrderAdminController extends Controller
 
     public function update(Request $request, Order $order): RedirectResponse
     {
+        if (in_array($order->status, ['in_progress', 'ready_for_queries', 'completed'], true)) {
+            return back()->with('error', 'Нельзя менять заказ, который уже выполняется или завершён.');
+        }
+
         $data = $this->validated($request);
 
         $order->update($data);
@@ -75,11 +80,20 @@ class OrderAdminController extends Controller
 
     public function destroy(Order $order): RedirectResponse
     {
-        if (in_array($order->status, ['in_progress', 'ready_for_queries'], true)) {
-            return back()->with('error', 'Нельзя удалить заказ, который сейчас выполняется. Сначала отмените его.');
+        if (in_array($order->status, ['in_progress', 'ready_for_queries', 'completed'], true)) {
+            return back()->with('error', 'Нельзя удалить заказ, который выполняется или уже завершён.');
         }
 
+        $sandbox = $order->sandbox_schema;
         $order->delete();
+
+        if (is_string($sandbox) && $sandbox !== '') {
+            try {
+                app(SandboxService::class)->drop($sandbox);
+            } catch (\Throwable) {
+                // The order is already gone; cleanup is best-effort.
+            }
+        }
 
         app(AdminLogService::class)->record(
             request()->user(),

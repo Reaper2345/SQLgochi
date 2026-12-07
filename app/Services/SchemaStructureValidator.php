@@ -123,8 +123,10 @@ class SchemaStructureValidator
                 $errors[] = "Таблица #{$index}: не указано имя.";
             } elseif (preg_match(self::IDENTIFIER, $name) !== 1) {
                 $errors[] = "Таблица «{$name}»: имя должно содержать только латиницу, цифры и _.";
+            } elseif (strlen(trim($name, '_')) > 48 || trim($name, '_') === '') {
+                $errors[] = "Таблица «{$name}»: имя должно быть от 1 до 48 символов.";
             } else {
-                $key = Str::lower($name);
+                $key = Str::lower(trim($name, '_'));
 
                 if (isset($seenNames[$key])) {
                     $errors[] = "Дубликат имени таблицы: {$name}";
@@ -170,7 +172,12 @@ class SchemaStructureValidator
                     continue;
                 }
 
-                $columnKey = Str::lower($columnName);
+                if (strlen(trim($columnName, '_')) > 48 || trim($columnName, '_') === '') {
+                    $errors[] = "Колонка «{$columnName}»: имя должно быть от 1 до 48 символов.";
+                    continue;
+                }
+
+                $columnKey = Str::lower(trim($columnName, '_'));
 
                 if (isset($seenColumns[$columnKey])) {
                     $errors[] = "Таблица «{$name}»: дубликат колонки {$columnName}.";

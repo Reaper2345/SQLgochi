@@ -44,8 +44,8 @@ class WheelController extends Controller
             'balance' => (float) $user->balance,
             'history' => $history,
             'pity' => [
-                'remaining' => max(0, (int) config('economy.wheel_pity.main', 12) - (int) $user->wheel_pity),
-                'threshold' => (int) config('economy.wheel_pity.main', 12),
+                'remaining' => max(0, $this->wheel->pityThreshold($user) - (int) $user->wheel_pity),
+                'threshold' => $this->wheel->pityThreshold($user),
             ],
         ]);
     }

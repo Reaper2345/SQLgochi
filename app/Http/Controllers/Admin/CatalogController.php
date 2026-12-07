@@ -31,7 +31,9 @@ class CatalogController extends Controller
             'prizes' => WheelPrize::orderBy('wheel_slug')->orderBy('id')->get(),
             'rarities' => self::RARITIES,
             'slots' => self::SLOTS,
-            'wheels' => ['main', 'skins'],
+            // The main wheel is configured in config/wheel.php; only the
+            // database-backed skin wheel is editable from the catalog.
+            'wheels' => ['skins'],
             'spriteTypes' => collect(self::SPRITE_TYPES)
                 ->map(fn (string $value): array => ['value' => $value, 'label' => $value === 'adm_ham_egp' ? 'AA24' : $value])
                 ->values(),
@@ -75,6 +77,9 @@ class CatalogController extends Controller
 
         $species->update(array_merge($data, ['description' => $data['description'] ?? '']));
 
+        // Keep already-issued pets in sync when the species sprite changes.
+        $species->pets()->update(['type' => $species->sprite_type]);
+
         app(AdminLogService::class)->record(auth()->user(), 'catalog.species.updated', 'Изменён вид питомца.');
 
         return back()->with('success', 'Питомец обновлён.');
@@ -82,6 +87,11 @@ class CatalogController extends Controller
 
     public function destroySpecies(PetSpecies $species): RedirectResponse
     {
+        WheelPrize::query()
+            ->where('prize_type', 'pet')
+            ->where('prize_id', $species->id)
+            ->delete();
+
         $species->delete();
 
         app(AdminLogService::class)->record(auth()->user(), 'catalog.species.deleted', 'Удалён вид питомца.');
@@ -118,7 +128,7 @@ class CatalogController extends Controller
             'name' => ['required', 'string', 'max:128', Rule::unique('pet_skins', 'name')->where('type', (string) $request->input('type'))->ignore($skin->id)],
             'type' => ['required', Rule::in(self::SLOTS)],
             'rarity' => ['required', Rule::in(self::RARITIES)],
-            'svg_content' => ['nullable', 'string', 'max:20000'],
+            'svg_content' => ['nullable', 'string', 'max:20000', new SafeSvg()],
         ]);
 
         $skin->update([
@@ -136,6 +146,11 @@ class CatalogController extends Controller
 
     public function destroySkin(PetSkin $skin): RedirectResponse
     {
+        WheelPrize::query()
+            ->where('prize_type', 'skin')
+            ->where('prize_id', $skin->id)
+            ->delete();
+
         $skin->delete();
 
         app(AdminLogService::class)->record(auth()->user(), 'catalog.skin.deleted', 'Удалён скин.');
@@ -146,7 +161,7 @@ class CatalogController extends Controller
     public function storePrize(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'wheel_slug' => ['required', Rule::in(['main', 'skins'])],
+            'wheel_slug' => ['required', Rule::in(['skins'])],
             'prize_type' => ['required', Rule::in(['pet', 'skin', 'currency', 'food'])],
             'prize_id' => ['nullable', 'integer', 'min:1'],
             'amount' => ['nullable', 'integer', 'min:0'],
@@ -155,6 +170,12 @@ class CatalogController extends Controller
 
         $type = $data['prize_type'];
         $prizeId = $data['prize_id'] ?? null;
+
+        if ($data['wheel_slug'] === 'skins' && $type !== 'skin') {
+            throw ValidationException::withMessages([
+                'prize_type' => 'В колесе скинов могут быть только скины.',
+            ]);
+        }
 
         if (in_array($type, ['pet', 'skin'], true)) {
             if ($prizeId === null) {
@@ -171,6 +192,10 @@ class CatalogController extends Controller
 
             if ($type === 'pet' && PetSpecies::query()->whereKey($prizeId)->where('is_admin_only', true)->exists()) {
                 throw ValidationException::withMessages(['prize_id' => 'Админ-модель нельзя добавлять в колесо.']);
+            }
+
+            if ($type === 'skin' && PetSkin::query()->whereKey($prizeId)->where('is_admin_only', true)->exists()) {
+                throw ValidationException::withMessages(['prize_id' => 'Админ-скин нельзя добавлять в колесо.']);
             }
 
             $duplicate = WheelPrize::query()

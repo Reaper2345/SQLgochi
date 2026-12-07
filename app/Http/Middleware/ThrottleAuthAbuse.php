@@ -23,7 +23,13 @@ class ThrottleAuthAbuse
         $max = 0;
         $decay = 0;
 
-        if ($request->routeIs('register.store')) {
+        if ($request->routeIs('login.store')) {
+            $key = 'auth-login:'.sha1(
+                mb_strtolower(trim((string) $request->input('email'))).'|'.$request->ip(),
+            );
+            $max = 10;
+            $decay = 300;
+        } elseif ($request->routeIs('register.store')) {
             $key = 'auth-register:'.$request->ip();
             $max = 10;
             $decay = 3600;

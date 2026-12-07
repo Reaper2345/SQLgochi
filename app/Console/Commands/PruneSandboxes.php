@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use App\Services\SandboxService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PruneSandboxes extends Command
 {
@@ -11,7 +13,7 @@ class PruneSandboxes extends Command
 
     protected $description = 'Удаляет осиротевшие MySQL-схемы песочниц (sandbox_user_*), на которые не ссылается ни один заказ';
 
-    public function handle(): int
+    public function handle(SandboxService $sandbox): int
     {
         $schemas = DB::table('information_schema.schemata')
             ->where('schema_name', 'like', 'sandbox_user_%')
@@ -38,8 +40,18 @@ class PruneSandboxes extends Command
                 continue;
             }
 
-            DB::statement('DROP DATABASE IF EXISTS `'.str_replace('`', '', $schema).'`');
-            $this->line("Удалена: {$schema}");
+            try {
+                // Use the least-privilege sandbox connection and its strict
+                // sandbox_user_* name guard instead of the application DB user.
+                $sandbox->drop($schema);
+                $this->line("Удалена: {$schema}");
+            } catch (\Throwable $exception) {
+                Log::warning('Sandbox prune failed', [
+                    'schema' => $schema,
+                    'reason' => $exception->getMessage(),
+                ]);
+                $this->warn("Не удалось удалить {$schema}: {$exception->getMessage()}");
+            }
         }
 
         $this->info('Готово: '.count($orphans).' схема(и).');

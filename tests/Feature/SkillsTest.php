@@ -76,7 +76,7 @@ class SkillsTest extends TestCase
 
         $this->actingAs($user)->post("/orders/{$order->id}/complete");
 
-        $expected = round(1000 * 1.06, 2);
+        $expected = round(1000 * 1.06, 2) + (float) config('economy.daily_tasks.order.reward', 0);
         $this->assertSame($before + $expected, (float) $user->fresh()->balance);
     }
 }

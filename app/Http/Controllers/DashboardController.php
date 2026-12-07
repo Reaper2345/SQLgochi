@@ -38,6 +38,7 @@ class DashboardController extends Controller
         $unlocked = $achievements->sync($user);
 
         if ($daily !== null) {
+            $user->refresh();
             session()->flash(
                 'success',
                 "Ежедневный бонус: +{$daily['amount']} ¥ (серия {$daily['streak']} дн.).",

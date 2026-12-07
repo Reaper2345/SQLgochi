@@ -79,6 +79,12 @@ class PetController extends Controller
             'angle' => ['required', 'numeric', 'between:0,360'],
         ]);
 
+        $pet = $request->user()->pet()->first();
+
+        if (! $pet instanceof Pet) {
+            return back()->with('error', 'У вас нет активного питомца.');
+        }
+
         $result = $challenges->consume($request->user(), $data['challenge'], (float) $data['angle']);
 
         if ($result === null) {
@@ -87,7 +93,8 @@ class PetController extends Controller
 
         $response = $this->act($request, 'feed', $result['level']);
 
-        if ($result['level'] !== 'miss') {
+        // A failed action must not pay the daily task reward.
+        if ($result['level'] !== 'miss' && $request->user()->pet()->exists()) {
             app(DailyTaskService::class)->complete($request->user(), 'feed');
         }
 

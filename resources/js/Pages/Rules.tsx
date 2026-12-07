@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import GameLayout from '../Layouts/GameLayout';
+import { RULES_EFFECTIVE_DATE } from '../lib/rules';
 
 interface Section {
     title: string;
@@ -157,7 +158,7 @@ export default function Rules() {
                 ))}
 
                 <section className="panel p-5 text-xs leading-relaxed text-neutral-500">
-                    Правила действуют с 06.12.2026. Администрация может обновлять их, публикуя
+                    Правила действуют с {RULES_EFFECTIVE_DATE}. Администрация может обновлять их, публикуя
                     изменения на этой странице. Незнание правил не освобождает от блокировки.
                 </section>
             </div>

@@ -117,7 +117,7 @@ export default function RulesDialog({ open, onClose, onAccept }: RulesDialogProp
                     <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-[12px] leading-relaxed text-neutral-500">
                         Играя на бирже, вы соглашаетесь с этими правилами и понимаете, что незнание правил не
                         освобождает от ответственности. Администрация может обновлять правила, публикуя новую
-                        редакцию. <a href="/rules" className="text-[#e0cb96] underline-offset-2 hover:underline">Полная редакция правил</a>.
+                        редакцию. <a href="/rules" target="_blank" rel="noreferrer" className="text-[#e0cb96] underline-offset-2 hover:underline">Полная редакция правил</a>.
                     </p>
                 </div>
 

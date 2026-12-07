@@ -14,7 +14,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        if (config('app.env') === 'production' && env('FORCE_HTTPS', true)) {
+        $forceHttps = filter_var(env('FORCE_HTTPS', true), FILTER_VALIDATE_BOOL);
+
+        if (config('app.env') === 'production' && $forceHttps) {
             URL::forceScheme('https');
         }
     }

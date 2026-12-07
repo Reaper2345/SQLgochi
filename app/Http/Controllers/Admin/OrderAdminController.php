@@ -84,10 +84,23 @@ class OrderAdminController extends Controller
             return back()->with('error', 'Нельзя удалить заказ, который выполняется или уже завершён.');
         }
 
-        $sandbox = $order->sandbox_schema;
+        $sandboxes = collect();
+
+        if (is_string($order->sandbox_schema) && $order->sandbox_schema !== '') {
+            $sandboxes->push($order->sandbox_schema);
+        }
+
+        if ($order->is_competitive) {
+            $sandboxes = $sandboxes->merge(
+                $order->attempts()
+                    ->whereNotNull('sandbox_schema')
+                    ->pluck('sandbox_schema'),
+            );
+        }
+
         $order->delete();
 
-        if (is_string($sandbox) && $sandbox !== '') {
+        foreach ($sandboxes->filter()->unique() as $sandbox) {
             try {
                 app(SandboxService::class)->drop($sandbox);
             } catch (\Throwable) {

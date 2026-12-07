@@ -33,11 +33,14 @@ class CreateNewUser implements CreatesNewUsers
                     new AllowedEmailDomain(),
                 ],
                 'password' => ['required', 'string', 'confirmed', Password::defaults()],
+                'rules_accepted' => ['required', 'accepted'],
             ],
             [
                 'email.unique' => 'Эта почта уже зарегистрирована.',
                 'email.email' => 'Введите корректный email.',
                 'password.confirmed' => 'Пароли не совпадают.',
+                'rules_accepted.required' => 'Прочитайте и примите правила биржи.',
+                'rules_accepted.accepted' => 'Без согласия с правилами регистрация невозможна.',
             ],
         )->validate();
 
@@ -46,6 +49,7 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $email,
             'password' => Hash::make($input['password']),
             'balance' => (float) config('economy.starting_balance', 1500),
+            'rules_accepted_at' => now(),
         ]);
     }
 }

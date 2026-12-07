@@ -33,6 +33,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'balance',
         'avatar_path',
         'bio',
+        'rules_accepted_at',
     ];
 
     protected $hidden = [

@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import RulesDialog from '../../Components/RulesDialog';
 import type { FormEvent } from 'react';
 import AuthLayout from '../../Layouts/AuthLayout';
 
@@ -18,9 +19,19 @@ export default function Register() {
         email: '',
         password: '',
         password_confirmation: '',
+        rules_accepted: false,
     });
 
     const [clientError, setClientError] = useState<string | null>(null);
+    const [rulesError, setRulesError] = useState<string | null>(null);
+    const [rulesOpen, setRulesOpen] = useState(false);
+    const [rulesAccepted, setRulesAccepted] = useState(false);
+
+    useEffect(() => {
+        if (!rulesAccepted) {
+            setRulesOpen(true);
+        }
+    }, []);
 
     const emailTouched = data.email.includes('@');
     const emailLooksWrong = emailTouched && !hasAllowedDomain(data.email);
@@ -34,7 +45,15 @@ export default function Register() {
             return;
         }
 
+        if (!rulesAccepted) {
+            setRulesError('Сначала прочитайте правила и подтвердите согласие.');
+            setRulesOpen(true);
+
+            return;
+        }
+
         setClientError(null);
+        setRulesError(null);
 
         post('/register', {
             onFinish: () => reset('password', 'password_confirmation'),
@@ -141,12 +160,36 @@ export default function Register() {
                     )}
                 </div>
 
+                <div className={`rounded-xl border p-3.5 ${rulesAccepted ? 'border-[#9caf8e]/30 bg-[#9caf8e]/[0.06]' : 'border-[#c9a961]/25 bg-[#c9a961]/[0.05]'}`}>
+                    <div className="flex items-start justify-between gap-3">
+                        <div>
+                            <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-neutral-400">
+                                Правила биржи
+                            </p>
+                            <p className={`mt-1 text-[12.5px] ${rulesAccepted ? 'text-[#b3c4a6]' : 'text-neutral-400'}`}>
+                                {rulesAccepted
+                                    ? 'Правила прочитаны и приняты.'
+                                    : 'Чтобы создать аккаунт, прочитайте правила и подтвердите согласие.'}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setRulesOpen(true)}
+                            className="shrink-0 rounded-lg border border-[#c9a961]/30 bg-[#c9a961]/[0.08] px-3 py-2 text-[11px] font-semibold text-[#e0cb96] transition hover:bg-[#c9a961]/[0.16]"
+                        >
+                            {rulesAccepted ? 'Перечитать' : 'Открыть правила'}
+                        </button>
+                    </div>
+                    {rulesError && <p className="mt-2 text-[12px] text-[#c98f87]">{rulesError}</p>}
+                    {errors.rules_accepted && <p className="mt-2 text-[12px] text-[#c98f87]">{errors.rules_accepted}</p>}
+                </div>
+
                 <button
                     type="submit"
-                    disabled={processing}
-                    className="btn-primary w-full py-3"
+                    disabled={processing || !rulesAccepted}
+                    className="btn-primary w-full py-3 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                    {processing ? 'Создаём дом…' : 'Создать аккаунт'}
+                    {processing ? 'Создаём дом…' : rulesAccepted ? 'Создать аккаунт' : 'Сначала примите правила'}
                 </button>
             </form>
 
@@ -159,6 +202,16 @@ export default function Register() {
                     Войти в терминал
                 </Link>
             </p>
+
+            <RulesDialog
+                open={rulesOpen}
+                onClose={() => setRulesOpen(false)}
+                onAccept={() => {
+                    setRulesAccepted(true);
+                    setData('rules_accepted', true);
+                    setRulesError(null);
+                }}
+            />
 
             <p className="mt-6 border-t border-barber-line pt-5 text-[12.5px] leading-relaxed text-neutral-600">
                 Каждый новый архитектор начинает с ¥1 000 и питомца, который от него зависит.

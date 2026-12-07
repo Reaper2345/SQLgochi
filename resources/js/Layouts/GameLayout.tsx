@@ -35,6 +35,7 @@ const navigation: NavItem[] = [
     { label: 'Аукцион', shortLabel: 'Лоты', href: '/auction', icon: 'auction' },
     { label: 'Рейтинг', shortLabel: 'Рейтинг', href: '/leaderboard', icon: 'leaderboard' },
     { label: 'Профиль', shortLabel: 'Профиль', href: '/profile', icon: 'profile' },
+    { label: 'Правила', shortLabel: 'Правила', href: '/rules', icon: 'help' },
 ];
 
 const reportUrl = 'https://t.me/XIVIVIDE_PromptEngineering';
@@ -386,7 +387,7 @@ export default function GameLayout({
             </div>
 
             <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-ink-950/95 backdrop-blur-xl lg:hidden">
-                <div className="mx-auto grid max-w-lg grid-cols-8">
+                <div className="mx-auto grid max-w-lg grid-cols-9">
                     {navigation.map((item) => (
                         <Link
                             key={item.href}

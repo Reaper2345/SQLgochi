@@ -71,7 +71,12 @@ export default function AuthLayout({
                     </div>
 
                     <footer className="flex flex-col gap-2 border-t border-white/[0.06] pt-5 text-[12.5px] text-neutral-600 sm:flex-row sm:items-center sm:justify-between">
-                        <p>SQL Tamagotchi · build 0.1</p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <p>SQL Tamagotchi · build 0.1</p>
+                            <a href="/rules" className="text-[#e0cb96]/80 transition hover:text-[#e0cb96]">
+                                Правила биржи
+                            </a>
+                        </div>
                         <a
                             href={reportUrl}
                             target="_blank"

@@ -32,6 +32,8 @@ Route::redirect('/', '/dashboard');
 
 Route::get('/banned', BannedController::class)->name('banned');
 
+Route::get('/rules', RulesController::class)->name('rules');
+
 // Local-only visual harness (404 elsewhere).
 Route::get('/dev/rarity-preview', RarityPreviewController::class)->name('dev.rarity-preview');
 
@@ -43,8 +45,6 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
-
-    Route::get('/rules', RulesController::class)->name('rules');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}/build', [OrderController::class, 'build'])->name('orders.build');
